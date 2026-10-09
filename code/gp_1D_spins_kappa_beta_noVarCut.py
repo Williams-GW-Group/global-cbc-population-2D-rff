@@ -13,9 +13,8 @@ from gwpoptools.spin_models import *
 from gwpoptools.redshift_models import *
 
 tmp_min = 3.
-ln_m1_grid = jnp.linspace(jnp.log(tmp_min), jnp.log(300.), 300)
 
-def gp_1D_spins_kappa_beta(sampleDict, injectionDict, Sigma_sig, Mu_ln_tau, Sigma_ln_tau, Sigma_ratio):
+def gp_1D_spins_kappa_beta(sampleDict, injectionDict, Sigma_sig, Mu_ln_tau, Sigma_ln_tau, Sigma_ratio, ln_m1_grid):
 
     """
     Baseline population model.
@@ -47,7 +46,7 @@ def gp_1D_spins_kappa_beta(sampleDict, injectionDict, Sigma_sig, Mu_ln_tau, Sigm
     l = numpyro.deterministic("gp_l", jnp.exp(ln_l))  
 
     # Sample gaussian process over reference grid 
-    lnm1_gp_grid = sampleGaussianProcess("lnm1", ln_m1_grid, sigma, l, mu)
+    dR_dlnm1_grid = jnp.exp(sampleGaussianProcess("lnm1", ln_m1_grid, sigma, l, mu))
 
     # Mass ratio and redshift
     bq = numpyro.sample("bq", dist.Normal(0, 3))
@@ -73,9 +72,10 @@ def gp_1D_spins_kappa_beta(sampleDict, injectionDict, Sigma_sig, Mu_ln_tau, Sigm
     z_det = injectionDict['z']
     dVdz_det = injectionDict['dVdz']
     p_draw = injectionDict['p_m1_m2_z_Xeff']
+    interpolation_weights_det = injectionDict['lnm1_interp_weights']
 
     # Interpolate injections onto GP
-    R_lnm1_det = jnp.interp(log_m1_det, ln_m1_grid, lnm1_gp_grid)
+    R_lnm1_det = interpolation_weights_det @ dR_dlnm1_grid
 
     # Additional distributions
     p_m2_det = truncatedPowerLaw(m2_det, bq, tmp_min, m1_det)
@@ -99,10 +99,10 @@ def gp_1D_spins_kappa_beta(sampleDict, injectionDict, Sigma_sig, Mu_ln_tau, Sigm
     ###############################
     
     # This function defines the per-event log-likelihood
-    def logp(m1_sample, log_m1_sample, m2_sample, z_sample, dVdz_sample, Xeff_sample, priors):
+    def logp(m1_sample, log_m1_sample, m2_sample, z_sample, dVdz_sample, Xeff_sample, priors, interp_weights):
 
         # Interpolate GP
-        R_lnm1 = jnp.interp(log_m1_sample, ln_m1_grid, lnm1_gp_grid)
+        R_lnm1 = interp_weights @ dR_dlnm1_grid
         
         # Additional dimensions
         p_m2 = truncatedPowerLaw(m2_sample, bq, tmp_min, m1_sample)
@@ -124,7 +124,8 @@ def gp_1D_spins_kappa_beta(sampleDict, injectionDict, Sigma_sig, Mu_ln_tau, Sigm
                         jnp.array([sampleDict[k]['z'] for k in sampleDict]),
                         jnp.array([sampleDict[k]['dVc_dz'] for k in sampleDict]),
                         jnp.array([sampleDict[k]['Xeff'] for k in sampleDict]),
-                        jnp.array([sampleDict[k]['z_prior']*sampleDict[k]['Xeff_priors'] for k in sampleDict]))
+                        jnp.array([sampleDict[k]['z_prior']*sampleDict[k]['Xeff_priors'] for k in sampleDict]),
+                        jnp.array([sampleDict[k]['lnm1_interp_weights'] for k in sampleDict]))
         
     # As a diagnostic, save minimum number of effective samples across all events
     min_log_neff = numpyro.deterministic('min_log_neff', jnp.min(jnp.log10(n_effs)))
