@@ -15,12 +15,12 @@ print(jax.devices())
 
 sys.path.append('./../code/')
 from getData import *
-from gp_1D_spins_kappa_beta_noVarCut import gp_1D_spins_kappa_beta 
+from rff_1D_spins_kappa_beta_noVarCut import rff_1D_spins_kappa_beta 
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--M", type=int, default=100)
 parser.add_argument("--sample_limit", type=int, default=3000)
-parser.add_argument("--injection_limit", type=int, default=60000)
+parser.add_argument("--injection_limit", type=int, default=600000)
 parser.add_argument("--Psi_max", type=float, default=1e6)
 parser.add_argument("--Psi_event", type=float, default=2.0)
 parser.add_argument("--np_seed", type=int, default=42)
@@ -33,8 +33,8 @@ np.random.seed(args.np_seed)
 M = args.M
 sample_limit = args.sample_limit
 injection_limit = args.injection_limit
-Psi_max = args.Psi_max
-Psi_event = args.Psi_event
+dPsi_max = args.Psi_max
+dPsi_event = args.Psi_event
 
 # Get dictionaries holding injections and posterior samples
 injectionDict = getInjections(sample_limit=600000)
@@ -47,18 +47,15 @@ for k in sampleDict:
 
 # Compute prior parameters for GP on m1
 N_events = len(sampleDict) 
-dPsi_max = np.log(10**6)      
-dPsi_event = np.log(2.)
-deltaX = np.log(300./3.0)   
+deltaX = np.log(1000./3.0)   
 Sigma_sig, Mu_ln_tau, Sigma_ln_tau, Sigma_ratio = compute_gp_prior_params(dPsi_max, dPsi_event, deltaX, N_events)
 
 # Draw unscaled RFF frequencies
-M = 100
 epsilon_RFFs = np.random.normal(0, 1, size=M)
 
 # Set up NUTS sampler over our likelihood
-kernel = NUTS(gp_1D_spins_kappa_beta)
-mcmc = MCMC(kernel,num_warmup=100,num_samples=10,num_chains=nChains)
+kernel = NUTS(rff_1D_spins_kappa_beta)
+mcmc = MCMC(kernel,num_warmup=500,num_samples=1000,num_chains=nChains)
 
 # Choose a random key and run over our model
 rng_key = random.PRNGKey(args.jax_seed)
@@ -68,4 +65,4 @@ mcmc.print_summary()
 
 # Save data
 data = az.from_numpyro(mcmc)
-data.to_netcdf("/shared/tac7/repositories/spins-redshift-2D-gp/output/gp_1D_spins_kappa_beta.cdf")
+data.to_netcdf("/shared/tac7/repositories/spins-redshift-2D-gp/output/rff_1D_spins_kappa_beta_PsiMax_{0:.0e}_PsiEvent_{1:.1f}_M_{2}.cdf".format(dPsi_max, dPsi_event, M))
