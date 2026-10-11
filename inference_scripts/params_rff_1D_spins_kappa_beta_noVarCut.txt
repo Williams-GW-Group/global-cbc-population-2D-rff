@@ -1,0 +1,16 @@
+--Psi_max 1e6 --Psi_event 2.0 --M 10
+--Psi_max 1e5 --Psi_event 2.0 --M 10
+--Psi_max 1e6 --Psi_event 1.1 --M 10
+--Psi_max 1e5 --Psi_event 1.1 --M 10
+--Psi_max 1e6 --Psi_event 2.0 --M 30
+--Psi_max 1e5 --Psi_event 2.0 --M 30
+--Psi_max 1e6 --Psi_event 1.1 --M 30
+--Psi_max 1e5 --Psi_event 1.1 --M 30
+--Psi_max 1e6 --Psi_event 2.0 --M 100
+--Psi_max 1e5 --Psi_event 2.0 --M 100
+--Psi_max 1e6 --Psi_event 1.1 --M 100
+--Psi_max 1e5 --Psi_event 1.1 --M 100
+--Psi_max 1e6 --Psi_event 2.0 --M 300
+--Psi_max 1e5 --Psi_event 2.0 --M 300
+--Psi_max 1e6 --Psi_event 1.1 --M 300
+--Psi_max 1e5 --Psi_event 1.1 --M 300

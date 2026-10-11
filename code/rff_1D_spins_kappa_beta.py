@@ -13,9 +13,8 @@ from gwpoptools.spin_models import *
 from gwpoptools.redshift_models import *
 
 tmp_min = 3.
-ln_m1_grid = jnp.linspace(jnp.log(tmp_min), jnp.log(300.), 300)
 
-def gp_1D_spins_kappa_beta(sampleDict, injectionDict, Sigma_sig, Mu_ln_tau, Sigma_ln_tau, Sigma_ratio):
+def rff_1D_spins_kappa_beta(sampleDict, injectionDict, epsilon_RFFs, Sigma_sig, Mu_ln_tau, Sigma_ln_tau, Sigma_ratio, var_threshold=None):
 
     """
     Baseline population model.
@@ -35,7 +34,6 @@ def gp_1D_spins_kappa_beta(sampleDict, injectionDict, Sigma_sig, Mu_ln_tau, Sigm
         Precomputed dictionary containing successfully recovered injections
     """
     
-
     ############################
     # Sample our hyperparameters
     ############################
@@ -46,8 +44,11 @@ def gp_1D_spins_kappa_beta(sampleDict, injectionDict, Sigma_sig, Mu_ln_tau, Sigm
     ln_l = numpyro.sample("gp_ln_l", dist.Normal(Mu_ln_tau, Sigma_ln_tau))
     l = numpyro.deterministic("gp_l", jnp.exp(ln_l))  
 
-    # Sample gaussian process over reference grid 
-    lnm1_gp_grid = sampleGaussianProcess("lnm1", ln_m1_grid, sigma, l, mu)
+    # Rescale RFF frequencies and draw fourier coefficients
+    M = epsilon_RFFs.size
+    omegas = numpyro.deterministic("RFF_omegas", epsilon_RFFs / l)
+    a = numpyro.sample("RFF_a_m1", dist.Normal(jnp.zeros(M), jnp.ones(M)))
+    b = numpyro.sample("RFF_b_m1", dist.Normal(jnp.zeros(M), jnp.ones(M))) 
 
     # Mass ratio and redshift
     bq = numpyro.sample("bq", dist.Normal(0, 3))
@@ -74,14 +75,17 @@ def gp_1D_spins_kappa_beta(sampleDict, injectionDict, Sigma_sig, Mu_ln_tau, Sigm
     dVdz_det = injectionDict['dVdz']
     p_draw = injectionDict['p_m1_m2_z_Xeff']
 
-    # Interpolate injections onto GP
-    R_lnm1_det = jnp.interp(log_m1_det, ln_m1_grid, lnm1_gp_grid)
+    # Construct arrays of scaled Fourier features and combine
+    omegas_times_m1_det = jnp.outer(omegas, log_m1_det)
+    cosine_vals_det = jnp.cos(omegas_times_m1_det)
+    sine_vals_det = jnp.sin(omegas_times_m1_det)
+    R_m1_det = (jnp.exp(sigma/jnp.sqrt(M) * (a.dot(cosine_vals_det) + b.dot(sine_vals_det)) + mu)) / m1_det
 
     # Additional distributions
     p_m2_det = truncatedPowerLaw(m2_det, bq, tmp_min, m1_det)
     p_Xeff_det = truncatedNormal(Xeff_det, mu_chi, 10.**logsig_chi, -1, 1)
     f_z_det = dVdz_det*(1.+z_det)**(kappa-1.)
-    R_pop_det = (R_lnm1_det/m1_det)*p_m2_det*(f_z_det/f_z_norm)*p_Xeff_det
+    R_pop_det = (R_m1_det)*p_m2_det*(f_z_det/f_z_norm)*p_Xeff_det
 
     # Form ratio of proposed weights over draw weights
     obs_time_in_years = injectionDict['time']/(365.25*24*3600)
@@ -101,14 +105,17 @@ def gp_1D_spins_kappa_beta(sampleDict, injectionDict, Sigma_sig, Mu_ln_tau, Sigm
     # This function defines the per-event log-likelihood
     def logp(m1_sample, log_m1_sample, m2_sample, z_sample, dVdz_sample, Xeff_sample, priors):
 
-        # Interpolate GP
-        R_lnm1 = jnp.interp(log_m1_sample, ln_m1_grid, lnm1_gp_grid)
+        # Evaluate arrays of Fourier features and combine
+        omegas_times_m1_sample = jnp.outer(omegas, log_m1_sample)
+        cosine_vals_sample = jnp.cos(omegas_times_m1_sample)
+        sine_vals_sample = jnp.sin(omegas_times_m1_sample)
+        R_m1 = (jnp.exp(sigma/jnp.sqrt(M) * (a.dot(cosine_vals_sample) + b.dot(sine_vals_sample)) + mu)) / m1_sample 
         
         # Additional dimensions
         p_m2 = truncatedPowerLaw(m2_sample, bq, tmp_min, m1_sample)
         p_Xeff = truncatedNormal(Xeff_sample, mu_chi, 10.**logsig_chi, -1, 1)
         f_z = dVdz_sample*(1.+z_sample)**(kappa-1.)
-        R_pop = (R_lnm1/m1_sample)*p_m2*(f_z/f_z_norm)*p_Xeff
+        R_pop = (R_m1)*p_m2*(f_z/f_z_norm)*p_Xeff
 
         # Compute effective number of samples and return log-likelihood
         mc_weights = R_pop/priors
@@ -133,7 +140,8 @@ def gp_1D_spins_kappa_beta(sampleDict, injectionDict, Sigma_sig, Mu_ln_tau, Sigm
     logL_variance = numpyro.deterministic("logL_variance", jnp.sum(variance_lnLs) + variance_Nexp) 
 
     # Penalize 
-    # numpyro.factor("logL_variance_penalty", jnp.log(1./(1.+(logL_variance/1.)**60.))) 
+    if var_threshold is not None:
+        numpyro.factor("logL_variance_penalty", jnp.log(1./(1.+(logL_variance/var_threshold)**60.))) 
 
     # Add ratio  (if sigma/l get too large, penalizes by giving it a low probability) 
     numpyro.factor("ratio_penalty", dist.Normal(0, Sigma_ratio).log_prob(sigma/l))
