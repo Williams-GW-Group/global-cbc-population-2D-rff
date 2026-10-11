@@ -15,7 +15,7 @@ print(jax.devices())
 
 sys.path.append('./../code/')
 from getData import *
-from rff_1D_spins_kappa_beta_noVarCut import rff_1D_spins_kappa_beta 
+from rff_1D_spins_kappa_beta import rff_1D_spins_kappa_beta 
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--M", type=int, default=100)
@@ -37,8 +37,8 @@ dPsi_max = args.Psi_max
 dPsi_event = args.Psi_event
 
 # Get dictionaries holding injections and posterior samples
-injectionDict = getInjections(sample_limit=600000)
-sampleDict = getSamples(sample_limit=3000)
+injectionDict = getInjections(sample_limit=1400000)
+sampleDict = getSamples(sample_limit=4000)
 
 # Precompute log masses outside the model
 injectionDict['log_m1'] = np.log(injectionDict['m1'])
@@ -65,4 +65,4 @@ mcmc.print_summary()
 
 # Save data
 data = az.from_numpyro(mcmc)
-data.to_netcdf("/shared/tac7/repositories/spins-redshift-2D-gp/output/rff_1D_spins_kappa_beta_PsiMax_{0:.0e}_PsiEvent_{1:.1f}_M_{2}.cdf".format(dPsi_max, dPsi_event, M))
+data.to_netcdf("/shared/tac7/repositories/spins-redshift-2D-gp/output/rff_1D_spins_kappa_beta_moreSamples_PsiMax_{0:.0e}_PsiEvent_{1:.1f}_M_{2}.cdf".format(dPsi_max, dPsi_event, M))

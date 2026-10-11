@@ -1,0 +1,4 @@
+--Psi_max 1e6 --Psi_event 2.0
+--Psi_max 1e5 --Psi_event 2.0
+--Psi_max 1e6 --Psi_event 1.1
+--Psi_max 1e5 --Psi_event 1.1

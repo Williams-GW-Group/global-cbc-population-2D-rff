@@ -38,6 +38,8 @@ def getInjections(sample_limit=False, min_mass=3, max_mass=None):
         if key!='nTrials' and key!='time' and key!='checksum':
             injectionDict[key] = injectionDict[key][to_keep]
 
+    print(injectionDict['m1'].size)
+
     if sample_limit:
         originalCount = injectionDict['m1'].size
         injections_to_keep = np.random.choice(np.arange(injectionDict['m1'].size), size=sample_limit)

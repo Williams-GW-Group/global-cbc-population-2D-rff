@@ -14,7 +14,7 @@ from gwpoptools.redshift_models import *
 
 tmp_min = 3.
 
-def rff_1D_spins_kappa_beta(sampleDict, injectionDict, epsilon_RFFs, Sigma_sig, Mu_ln_tau, Sigma_ln_tau, Sigma_ratio, var_threshold):
+def rff_1D_spins_kappa_beta(sampleDict, injectionDict, epsilon_RFFs, Sigma_sig, Mu_ln_tau, Sigma_ln_tau, Sigma_ratio, var_threshold=None):
 
     """
     Baseline population model.
@@ -140,7 +140,8 @@ def rff_1D_spins_kappa_beta(sampleDict, injectionDict, epsilon_RFFs, Sigma_sig, 
     logL_variance = numpyro.deterministic("logL_variance", jnp.sum(variance_lnLs) + variance_Nexp) 
 
     # Penalize 
-    numpyro.factor("logL_variance_penalty", jnp.log(1./(1.+(logL_variance/var_threshold)**60.))) 
+    if var_threshold is not None:
+        numpyro.factor("logL_variance_penalty", jnp.log(1./(1.+(logL_variance/var_threshold)**60.))) 
 
     # Add ratio  (if sigma/l get too large, penalizes by giving it a low probability) 
     numpyro.factor("ratio_penalty", dist.Normal(0, Sigma_ratio).log_prob(sigma/l))
