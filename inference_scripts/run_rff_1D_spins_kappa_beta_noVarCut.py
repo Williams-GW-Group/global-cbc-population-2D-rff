@@ -48,7 +48,7 @@ for k in sampleDict:
 # Compute prior parameters for GP on m1
 N_events = len(sampleDict) 
 deltaX = np.log(1000./3.0)   
-Sigma_sig, Mu_ln_tau, Sigma_ln_tau, Sigma_ratio = compute_gp_prior_params(dPsi_max, dPsi_event, deltaX, N_events)
+Sigma_sig, Mu_ln_tau, Sigma_ln_tau, Sigma_ratio = compute_gp_prior_params(np.log(dPsi_max), np.log(dPsi_event), deltaX, N_events)
 
 # Draw unscaled RFF frequencies
 epsilon_RFFs = np.random.normal(0, 1, size=M)
@@ -61,8 +61,8 @@ mcmc = MCMC(kernel,num_warmup=500,num_samples=1000,num_chains=nChains)
 rng_key = random.PRNGKey(args.jax_seed)
 rng_key,rng_key_ = random.split(rng_key)
 mcmc.run(rng_key_, sampleDict, injectionDict, epsilon_RFFs, Sigma_sig, Mu_ln_tau, Sigma_ln_tau, Sigma_ratio)
-mcmc.print_summary()
+#mcmc.print_summary()
 
 # Save data
 data = az.from_numpyro(mcmc)
-data.to_netcdf("/shared/tac7/repositories/spins-redshift-2D-gp/output/rff_1D_spins_kappa_beta_moreSamples_PsiMax_{0:.0e}_PsiEvent_{1:.1f}_M_{2}.cdf".format(dPsi_max, dPsi_event, M))
+data.to_netcdf("/shared/tac7/repositories/spins-redshift-2D-gp/output/rff_1D_spins_kappa_beta_moreSamples_correctLog_PsiMax_{0:.0e}_PsiEvent_{1:.1f}_M_{2}.cdf".format(dPsi_max, dPsi_event, M))
