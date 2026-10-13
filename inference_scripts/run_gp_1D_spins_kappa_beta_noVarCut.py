@@ -54,7 +54,7 @@ for k in sampleDict:
 # Compute prior parameters for GP on m1
 N_events = len(sampleDict) 
 deltaX = np.log(1000./3.0)   
-Sigma_sig, Mu_ln_tau, Sigma_ln_tau, Sigma_ratio = compute_gp_prior_params(dPsi_max, dPsi_event, deltaX, N_events)
+Sigma_sig, Mu_ln_tau, Sigma_ln_tau, Sigma_ratio = compute_gp_prior_params(np.log(dPsi_max), np.log(dPsi_event), deltaX, N_events)
 
 # Set up NUTS sampler over our likelihood
 kernel = NUTS(gp_1D_spins_kappa_beta)
@@ -68,4 +68,4 @@ mcmc.print_summary()
 
 # Save data
 data = az.from_numpyro(mcmc)
-data.to_netcdf("/shared/tac7/repositories/spins-redshift-2D-gp/output/gp_1D_spins_kappa_beta_moreSamples_PsiMax_{0:.0e}_PsiEvent_{1:.1f}.cdf".format(dPsi_max, dPsi_event))
+data.to_netcdf("/shared/tac7/repositories/spins-redshift-2D-gp/output/gp_1D_spins_kappa_beta_moreSamples_correctLog_PsiMax_{0:.0e}_PsiEvent_{1:.1f}.cdf".format(dPsi_max, dPsi_event))
