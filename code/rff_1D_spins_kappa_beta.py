@@ -2,7 +2,6 @@ import numpyro
 import numpyro.distributions as dist
 import jax.numpy as jnp
 from jax import random
-from jax import vmap
 import numpy as np
 
 from gwpoptools.models import * 
@@ -11,10 +10,11 @@ from gwpoptools.gaussianprocess_utils import *
 from gwpoptools.mass_models import *
 from gwpoptools.spin_models import *
 from gwpoptools.redshift_models import *
+from utils import rff_sum
 
 tmp_min = 3.
 
-def rff_1D_spins_kappa_beta(sampleDict, injectionDict, epsilon_RFFs, Sigma_sig, Mu_ln_tau, Sigma_ln_tau, Sigma_ratio, var_threshold=None):
+def rff_1D_spins_kappa_beta(flatSampleDict, injectionDict, epsilon_RFFs, Sigma_sig, Mu_ln_tau, Sigma_ln_tau, Sigma_ratio, var_threshold=None):
 
     """
     Baseline population model.
@@ -28,8 +28,9 @@ def rff_1D_spins_kappa_beta(sampleDict, injectionDict, epsilon_RFFs, Sigma_sig, 
 
     Parameters
     ----------
-    sampleDict : dict
-        Precomputed dictionary containing posterior samples for each event in our catalog
+    flatSampleDict : dict
+        Flattened posterior samples for all events in our catalog, as returned by `getData.flattenSamples`,
+        with an added 'log_m1' entry
     injectionDict : dict
         Precomputed dictionary containing successfully recovered injections
     """
@@ -75,11 +76,10 @@ def rff_1D_spins_kappa_beta(sampleDict, injectionDict, epsilon_RFFs, Sigma_sig, 
     dVdz_det = injectionDict['dVdz']
     p_draw = injectionDict['p_m1_m2_z_Xeff']
 
-    # Construct arrays of scaled Fourier features and combine
-    omegas_times_m1_det = jnp.outer(omegas, log_m1_det)
-    cosine_vals_det = jnp.cos(omegas_times_m1_det)
-    sine_vals_det = jnp.sin(omegas_times_m1_det)
-    R_m1_det = (jnp.exp(sigma/jnp.sqrt(M) * (a.dot(cosine_vals_det) + b.dot(sine_vals_det)) + mu)) / m1_det
+    # Sum Fourier features in chunks, without building the full (M, n_inj) feature arrays
+    # (rff_sum expects points of shape (d, N) and frequencies of shape (M, d), here with d=1)
+    f_det = rff_sum(log_m1_det[None, :], omegas[:, None], a, b)
+    R_m1_det = jnp.exp(sigma/jnp.sqrt(M)*f_det + mu)/m1_det
 
     # Additional distributions
     p_m2_det = truncatedPowerLaw(m2_det, bq, tmp_min, m1_det)
@@ -93,7 +93,7 @@ def rff_1D_spins_kappa_beta(sampleDict, injectionDict, epsilon_RFFs, Sigma_sig, 
     
     # As a fit diagnostic, compute effective number of injections
     Nexp, nEff_inj, variance_Nexp = monteCarloIntegralAndDiagnostics(inj_weights, injectionDict['nTrials'])
-    nObs = 1.0*len(sampleDict) 
+    nObs = 1.0*flatSampleDict['n_per_event'].size
     numpyro.deterministic("nEff_inj_per_event", nEff_inj/nObs) 
     numpyro.factor("rate", -Nexp)
 
@@ -102,37 +102,32 @@ def rff_1D_spins_kappa_beta(sampleDict, injectionDict, epsilon_RFFs, Sigma_sig, 
     # Individual event likelihoods
     ###############################
     
-    # This function defines the per-event log-likelihood
-    def logp(m1_sample, log_m1_sample, m2_sample, z_sample, dVdz_sample, Xeff_sample, priors):
+    # Read out flattened posterior samples, concatenated across all events
+    m1_samples = flatSampleDict['m1']
+    log_m1_samples = flatSampleDict['log_m1']
+    m2_samples = flatSampleDict['m2']
+    z_samples = flatSampleDict['z']
+    dVdz_samples = flatSampleDict['dVc_dz']
+    Xeff_samples = flatSampleDict['Xeff']
+    priors = flatSampleDict['z_prior']*flatSampleDict['Xeff_priors']
 
-        # Evaluate arrays of Fourier features and combine
-        omegas_times_m1_sample = jnp.outer(omegas, log_m1_sample)
-        cosine_vals_sample = jnp.cos(omegas_times_m1_sample)
-        sine_vals_sample = jnp.sin(omegas_times_m1_sample)
-        R_m1 = (jnp.exp(sigma/jnp.sqrt(M) * (a.dot(cosine_vals_sample) + b.dot(sine_vals_sample)) + mu)) / m1_sample 
-        
-        # Additional dimensions
-        p_m2 = truncatedPowerLaw(m2_sample, bq, tmp_min, m1_sample)
-        p_Xeff = truncatedNormal(Xeff_sample, mu_chi, 10.**logsig_chi, -1, 1)
-        f_z = dVdz_sample*(1.+z_sample)**(kappa-1.)
-        R_pop = (R_m1)*p_m2*(f_z/f_z_norm)*p_Xeff
+    # Sum Fourier features in chunks, over all events' samples at once
+    f_samples = rff_sum(log_m1_samples[None, :], omegas[:, None], a, b)
+    R_m1 = jnp.exp(sigma/jnp.sqrt(M)*f_samples + mu)/m1_samples
 
-        # Compute effective number of samples and return log-likelihood
-        mc_weights = R_pop/priors
-        likelihood, n_eff, variance = monteCarloIntegralAndDiagnostics(mc_weights, mc_weights.size) 
-        variance_lnL = variance / likelihood**2   
-        return jnp.log(likelihood), n_eff, variance_lnL 
-    
-    # Map the log-likelihood function over each event in our catalog
-    log_ps, n_effs, variance_lnLs = vmap(logp)(
-                        jnp.array([sampleDict[k]['m1'] for k in sampleDict]),
-                        jnp.array([sampleDict[k]['log_m1'] for k in sampleDict]), # add this 
-                        jnp.array([sampleDict[k]['m2'] for k in sampleDict]),
-                        jnp.array([sampleDict[k]['z'] for k in sampleDict]),
-                        jnp.array([sampleDict[k]['dVc_dz'] for k in sampleDict]),
-                        jnp.array([sampleDict[k]['Xeff'] for k in sampleDict]),
-                        jnp.array([sampleDict[k]['z_prior']*sampleDict[k]['Xeff_priors'] for k in sampleDict]))
-        
+    # Additional dimensions
+    p_m2 = truncatedPowerLaw(m2_samples, bq, tmp_min, m1_samples)
+    p_Xeff = truncatedNormal(Xeff_samples, mu_chi, 10.**logsig_chi, -1, 1)
+    f_z = dVdz_samples*(1.+z_samples)**(kappa-1.)
+    R_pop = (R_m1)*p_m2*(f_z/f_z_norm)*p_Xeff
+
+    # Monte Carlo averages within each event, allowing different sample counts per event
+    mc_weights = R_pop/priors
+    likelihoods, n_effs, variances = perEventMonteCarloIntegralAndDiagnostics(
+                        mc_weights, flatSampleDict['event_ids'], flatSampleDict['n_per_event'])
+    log_ps = jnp.log(likelihoods)
+    variance_lnLs = variances/likelihoods**2
+
     # As a diagnostic, save minimum number of effective samples across all events
     min_log_neff = numpyro.deterministic('min_log_neff', jnp.min(jnp.log10(n_effs)))
     numpyro.deterministic("logL_variance_events", variance_lnLs) 

@@ -39,11 +39,11 @@ dPsi_event = args.Psi_event
 # Get dictionaries holding injections and posterior samples
 injectionDict = getInjections(sample_limit=1400000)
 sampleDict = getSamples(sample_limit=4000)
+flatSampleDict = flattenSamples(sampleDict)
 
 # Precompute log masses outside the model
 injectionDict['log_m1'] = np.log(injectionDict['m1'])
-for k in sampleDict:
-    sampleDict[k]['log_m1'] = np.log(sampleDict[k]['m1'])
+flatSampleDict['log_m1'] = np.log(flatSampleDict['m1'])
 
 # Compute prior parameters for GP on m1
 N_events = len(sampleDict) 
@@ -60,7 +60,7 @@ mcmc = MCMC(kernel,num_warmup=500,num_samples=1000,num_chains=nChains)
 # Choose a random key and run over our model
 rng_key = random.PRNGKey(args.jax_seed)
 rng_key,rng_key_ = random.split(rng_key)
-mcmc.run(rng_key_, sampleDict, injectionDict, epsilon_RFFs, Sigma_sig, Mu_ln_tau, Sigma_ln_tau, Sigma_ratio)
+mcmc.run(rng_key_, flatSampleDict, injectionDict, epsilon_RFFs, Sigma_sig, Mu_ln_tau, Sigma_ln_tau, Sigma_ratio)
 #mcmc.print_summary()
 
 # Save data
