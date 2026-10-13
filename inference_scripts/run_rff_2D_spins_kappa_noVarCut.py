@@ -39,6 +39,7 @@ dPsi_event = args.Psi_event
 # Get dictionaries holding injections and posterior samples
 injectionDict = getInjections(sample_limit=args.injection_limit)
 sampleDict = getSamples(sample_limit=args.sample_limit)
+flatSampleDict = flattenSamples(sampleDict)
 
 # Compute prior parameters for GP over lnM and q
 # Note the different scales in each dimension; the difference in scales
@@ -60,7 +61,7 @@ mcmc = MCMC(kernel,num_warmup=100,num_samples=500,num_chains=nChains)
 # Choose a random key and run over our model
 rng_key = random.PRNGKey(args.jax_seed)
 rng_key,rng_key_ = random.split(rng_key)
-mcmc.run(rng_key_, sampleDict, injectionDict, epsilon_RFFs, Sigma_sig, Mu_ln_tau_lnM, Sigma_ln_tau_lnM, Mu_ln_tau_q, Sigma_ln_tau_q, Sigma_ratio_lnM, Sigma_ratio_q)
+mcmc.run(rng_key_, flatSampleDict, injectionDict, epsilon_RFFs, Sigma_sig, Mu_ln_tau_lnM, Sigma_ln_tau_lnM, Mu_ln_tau_q, Sigma_ln_tau_q, Sigma_ratio_lnM, Sigma_ratio_q)
 #mcmc.print_summary()
 
 # Save data

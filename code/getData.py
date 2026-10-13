@@ -103,6 +103,39 @@ def getSamples(sample_limit=2000, bbh_only=True, min_mass=3, max_mass=None):
     return sampleDict
 
 
+def flattenSamples(sampleDict):
+
+    """
+    Function to concatenate per-event posterior samples into flat arrays, allowing events to have different numbers of samples.
+
+    Parameters
+    ----------
+    sampleDict : dict
+        Dictionary containing posterior samples for each event, as returned by `getSamples`
+
+    Returns
+    -------
+    flatSampleDict : dict
+        Dictionary of flat sample arrays ('m1', 'm2', 'z', 'dVc_dz', 'Xeff', 'z_prior', 'Xeff_priors'), together with
+        'event_ids' (sorted integer event label for each sample) and 'n_per_event' (number of samples in each event)
+    """
+
+    # Event order is fixed by the dictionary's key order, so that event_ids is sorted
+    events = list(sampleDict.keys())
+
+    # Concatenate samples across events
+    flatSampleDict = {}
+    for key in ['m1', 'm2', 'z', 'dVc_dz', 'Xeff', 'z_prior', 'Xeff_priors']:
+        flatSampleDict[key] = np.concatenate([sampleDict[event][key] for event in events])
+
+    # Label each sample by its event, and record the number of samples per event
+    n_per_event = np.array([sampleDict[event]['m1'].size for event in events])
+    flatSampleDict['event_ids'] = np.repeat(np.arange(len(events)), n_per_event)
+    flatSampleDict['n_per_event'] = n_per_event.astype(float)
+
+    return flatSampleDict
+
+
 if __name__=="__main__":
 
     #test = getSamples()
