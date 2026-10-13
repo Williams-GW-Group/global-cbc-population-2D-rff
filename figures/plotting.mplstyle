@@ -11,6 +11,7 @@ font.serif : Computer Modern
 font.monospace : Computer Modern Typewriter
 figure.figsize : 4,3
 text.usetex : True
+text.latex.preamble: \usepackage{amsmath}\usepackage{amssymb}
 legend.frameon : False
 legend.fontsize : 10
 hatch.linewidth : 0.1
