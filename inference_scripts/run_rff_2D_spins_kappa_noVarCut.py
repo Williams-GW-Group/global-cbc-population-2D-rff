@@ -66,4 +66,4 @@ mcmc.run(rng_key_, flatSampleDict, injectionDict, epsilon_RFFs, Sigma_sig, Mu_ln
 
 # Save data
 data = az.from_numpyro(mcmc)
-data.to_netcdf("/shared/tac7/repositories/spins-redshift-2D-gp/output/rff_2D_spins_kappa_PsiMax_{0:.0e}_PsiEvent_{1:.1f}_M_{2}.cdf".format(dPsi_max, dPsi_event, M))
+data.to_netcdf("/shared/tac7/repositories/spins-redshift-2D-gp/output/rff_2D_spins_kappa_PsiMax_{0:.0e}_PsiEvent_{1:.1f}_M_{2}_npseed_{3}.cdf".format(dPsi_max, dPsi_event, M, args.np_seed))

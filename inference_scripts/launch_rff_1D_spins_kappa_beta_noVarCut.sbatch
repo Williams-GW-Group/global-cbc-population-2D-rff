@@ -4,7 +4,7 @@
 #SBATCH --array=1-2
 #SBATCH --output=logs/%x_%A_%a.out
 #SBATCH --error=logs/%x_%A_%a.err
-#SBATCH --time=6:00:00
+#SBATCH --time=12:00:00
 #SBATCH --partition=gpmoo-a
 #SBATCH --gres=gpu:1
 #SBATCH --mem=80G

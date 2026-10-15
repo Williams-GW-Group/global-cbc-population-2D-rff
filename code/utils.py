@@ -2,7 +2,7 @@ import jax
 import jax.numpy as jnp
 
 def rff_sum(x: jnp.ndarray, omegas: jnp.ndarray, a: jnp.ndarray, b: jnp.ndarray,
-            chunk_size: int = 300000) -> jnp.ndarray:
+            chunk_size: int = 350000) -> jnp.ndarray:
 
     """
     Helper function to evaluate the core RFF sum over a*cos(omega*x) + b*sin(omega*x)

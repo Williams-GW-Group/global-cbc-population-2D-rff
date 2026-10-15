@@ -54,7 +54,7 @@ Sigma_sig, Mu_ln_tau, Sigma_ln_tau, Sigma_ratio = compute_gp_prior_params(np.log
 epsilon_RFFs = np.random.normal(0, 1, size=M)
 
 # Set up NUTS sampler over our likelihood
-kernel = NUTS(rff_1D_spins_kappa_beta)
+kernel = NUTS(rff_1D_spins_kappa_beta, max_tree_depth=8)
 mcmc = MCMC(kernel,num_warmup=500,num_samples=1000,num_chains=nChains)
 
 # Choose a random key and run over our model
