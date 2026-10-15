@@ -18,14 +18,14 @@ tmp_min = 3.
 def rff_2D_spins_kappa(flatSampleDict, injectionDict, epsilon_RFFs, rff_hyperparams, var_threshold=None):
 
     """
-    Baseline population model.
+    Population model in which all parameters vary over (ln Mtot, q), each
+    described by an RFF Gaussian process with shared length scales.
 
     Contents:
-        * Primary mass: Power Law + Peak
-        * Mass ratio: Power law conditioned on primary mass
-        * Spin magnitude: Truncated normal
-        * Spin tilt: Truncated normal in cos(tilt)
-        * Redshift: Power law in (1+z)
+        * Rate density at z=0.2 over (ln Mtot, q): exp(RFF)
+        * Effective spin: Truncated normal on (-1, 1), with mean
+          mu_chi = 2*expit(RFF) - 1 and log10 width logsig_chi = 2*expit(RFF) - 1.5
+        * Redshift: Power law in (1+z), with index kappa = RFF
 
     Parameters
     ----------
@@ -90,6 +90,11 @@ def rff_2D_spins_kappa(flatSampleDict, injectionDict, epsilon_RFFs, rff_hyperpar
     kappa_RFF_a = numpyro.sample("kappa_RFF_a", dist.Normal(jnp.zeros(M), jnp.ones(M)))
     kappa_RFF_b = numpyro.sample("kappa_RFF_b", dist.Normal(jnp.zeros(M), jnp.ones(M)))
 
+    # Stack coefficients as columns of shape (M, 4), so that all four RFFs can share
+    # a single feature evaluation. Order must match the unpacking of `rff_sum` below
+    RFF_a_all = jnp.stack([rate_RFF_a, mu_chi_RFF_a, logsig_chi_RFF_a, kappa_RFF_a], axis=1)
+    RFF_b_all = jnp.stack([rate_RFF_b, mu_chi_RFF_b, logsig_chi_RFF_b, kappa_RFF_b], axis=1)
+
 
     ###############################
     # Expected number of detections
@@ -107,22 +112,20 @@ def rff_2D_spins_kappa(flatSampleDict, injectionDict, epsilon_RFFs, rff_hyperpar
     Mtot_det = m1_det + m2_det
     log_Mtot_det = jnp.log(Mtot_det)
     q_det = m2_det/m1_det
+    x_det = jnp.array([log_Mtot_det, q_det])
 
     # Sum Fourier features in chunks, without building the full (M, n_inj) feature arrays
-    f_rate_det = rff_sum(jnp.array([log_Mtot_det, q_det]), omegas, rate_RFF_a, rate_RFF_b)
+    f_rate_det, f_mu_chi_det, f_logsig_chi_det, f_kappa_det = rff_sum(x_det, omegas, RFF_a_all, RFF_b_all)
     R_Mtot_q_det = jnp.exp(rate_gp_sigma/jnp.sqrt(M)*f_rate_det + rate_gp_mu)/Mtot_det
     R_m1_m2_det = R_Mtot_q_det * (Mtot_det/m1_det**2)
 
     # Mean effective spin, mapped onto (-1, 1)
-    f_mu_chi_det = rff_sum(jnp.array([log_Mtot_det, q_det]), omegas, mu_chi_RFF_a, mu_chi_RFF_b)
     mu_chi_det = 2.*expit(mu_chi_gp_sigma/jnp.sqrt(M)*f_mu_chi_det + mu_chi_gp_mu) - 1.
 
     # Log effective spin width, mapped onto (-1.5, 0.5)
-    f_logsig_chi_det = rff_sum(jnp.array([log_Mtot_det, q_det]), omegas, logsig_chi_RFF_a, logsig_chi_RFF_b)
     logsig_chi_det = 2.*expit(logsig_chi_gp_sigma/jnp.sqrt(M)*f_logsig_chi_det + logsig_chi_gp_mu) - 1.5
 
     # Redshift power-law index (unbounded)
-    f_kappa_det = rff_sum(jnp.array([log_Mtot_det, q_det]), omegas, kappa_RFF_a, kappa_RFF_b)
     kappa_det = kappa_gp_sigma/jnp.sqrt(M)*f_kappa_det + kappa_gp_mu
 
     # Additional distributions
@@ -158,22 +161,20 @@ def rff_2D_spins_kappa(flatSampleDict, injectionDict, epsilon_RFFs, rff_hyperpar
     Mtot_samples = m1_samples + m2_samples
     log_Mtot_samples = jnp.log(Mtot_samples)
     q_samples = m2_samples/m1_samples
+    x_samples = jnp.array([log_Mtot_samples, q_samples])
 
     # Sum Fourier features in chunks, over all events' samples at once
-    f_rate_samples = rff_sum(jnp.array([log_Mtot_samples, q_samples]), omegas, rate_RFF_a, rate_RFF_b)
+    f_rate_samples, f_mu_chi_samples, f_logsig_chi_samples, f_kappa_samples = rff_sum(x_samples, omegas, RFF_a_all, RFF_b_all)
     R_Mtot_q = jnp.exp(rate_gp_sigma/jnp.sqrt(M)*f_rate_samples + rate_gp_mu)/Mtot_samples
     R_m1_m2 = R_Mtot_q*(Mtot_samples/m1_samples**2)
 
     # Mean effective spin, mapped onto (-1, 1)
-    f_mu_chi_samples = rff_sum(jnp.array([log_Mtot_samples, q_samples]), omegas, mu_chi_RFF_a, mu_chi_RFF_b)
     mu_chi_samples = 2.*expit(mu_chi_gp_sigma/jnp.sqrt(M)*f_mu_chi_samples + mu_chi_gp_mu) - 1.
 
     # Log effective spin width, mapped onto (-1.5, 0.5)
-    f_logsig_chi_samples = rff_sum(jnp.array([log_Mtot_samples, q_samples]), omegas, logsig_chi_RFF_a, logsig_chi_RFF_b)
     logsig_chi_samples = 2.*expit(logsig_chi_gp_sigma/jnp.sqrt(M)*f_logsig_chi_samples + logsig_chi_gp_mu) - 1.5
 
     # Redshift power-law index (unbounded)
-    f_kappa_samples = rff_sum(jnp.array([log_Mtot_samples, q_samples]), omegas, kappa_RFF_a, kappa_RFF_b)
     kappa_samples = kappa_gp_sigma/jnp.sqrt(M)*f_kappa_samples + kappa_gp_mu
 
     # Additional dimensions
