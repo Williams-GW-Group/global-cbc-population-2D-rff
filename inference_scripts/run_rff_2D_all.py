@@ -1,0 +1,83 @@
+import numpyro
+nChains = 1
+numpyro.set_host_device_count(nChains)
+numpyro.set_platform(platform='cuda')
+from numpyro.infer import NUTS,MCMC
+import jax
+jax.config.update("jax_enable_x64", True)
+from jax import random
+import jax.numpy as jnp
+import arviz as az
+from gwpoptools.gaussianprocess_utils import compute_gp_prior_params
+import sys
+import argparse
+print(jax.devices())
+
+sys.path.append('./../code/')
+from getData import *
+from rff_2D_all import rff_2D_spins_kappa
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--M", type=int, default=100)
+parser.add_argument("--sample_limit", type=int, default=4000)
+parser.add_argument("--injection_limit", type=int, default=1400000)
+parser.add_argument("--Psi_max", type=float, default=1e6)
+parser.add_argument("--Psi_event", type=float, default=2.0)
+parser.add_argument("--np_seed", type=int, default=42)
+parser.add_argument("--jax_seed", type=int, default=111)
+args = parser.parse_args()
+
+import numpy as np
+np.random.seed(args.np_seed)
+
+M = args.M
+sample_limit = args.sample_limit
+injection_limit = args.injection_limit
+dPsi_max = args.Psi_max
+dPsi_event = args.Psi_event
+
+# Get dictionaries holding injections and posterior samples
+injectionDict = getInjections(sample_limit=args.injection_limit)
+sampleDict = getSamples(sample_limit=args.sample_limit)
+flatSampleDict = flattenSamples(sampleDict)
+
+# Compute prior parameters for GP over lnM and q
+# Note the different scales in each dimension; the difference in scales
+# will yield different priors on `ln_tau` and `sigma/tau` ratios.
+# `Sigma_sig` depends only on `dPsi_max` and so is identical between parameters
+N_events = len(sampleDict) 
+deltaX_lnM = np.log(1000./3.0)   
+deltaX_q = 1.   
+Sigma_sig, Mu_ln_tau_lnM, Sigma_ln_tau_lnM, Sigma_ratio_lnM = compute_gp_prior_params(np.log(dPsi_max), np.log(dPsi_event), deltaX_lnM, N_events)
+Sigma_sig, Mu_ln_tau_q, Sigma_ln_tau_q, Sigma_ratio_q = compute_gp_prior_params(np.log(dPsi_max), np.log(dPsi_event), deltaX_q, N_events)
+
+# Bundle RFF hyperprior parameters for the likelihood
+rff_hyperparams = {
+    'Sigma_sig': Sigma_sig,
+    'Mu_ln_tau_Mtot': Mu_ln_tau_lnM,
+    'Sigma_ln_tau_Mtot': Sigma_ln_tau_lnM,
+    'Mu_ln_tau_q': Mu_ln_tau_q,
+    'Sigma_ln_tau_q': Sigma_ln_tau_q,
+    'Sigma_ratio_Mtot': Sigma_ratio_lnM,
+    'Sigma_ratio_q': Sigma_ratio_q,
+    'Sigma_sig_mu_chi': 2.,
+    'Sigma_sig_logsig_chi': 2.,
+    'Sigma_sig_kappa': 3.,
+}
+
+# Draw unscaled RFF frequencies
+epsilon_RFFs = np.random.normal(0, 1, size=(M, 2))
+
+# Set up NUTS sampler over our likelihood
+kernel = NUTS(rff_2D_spins_kappa)
+mcmc = MCMC(kernel,num_warmup=100,num_samples=500,num_chains=nChains)
+
+# Choose a random key and run over our model
+rng_key = random.PRNGKey(args.jax_seed)
+rng_key,rng_key_ = random.split(rng_key)
+mcmc.run(rng_key_, flatSampleDict, injectionDict, epsilon_RFFs, rff_hyperparams)
+#mcmc.print_summary()
+
+# Save data
+data = az.from_numpyro(mcmc)
+data.to_netcdf("/shared/tac7/repositories/spins-redshift-2D-gp/output/rff_2D_all_PsiMax_{0:.0e}_PsiEvent_{1:.1f}_M_{2}_npseed_{3}.cdf".format(dPsi_max, dPsi_event, M, args.np_seed))
