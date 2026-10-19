@@ -70,7 +70,7 @@ epsilon_RFFs = np.random.normal(0, 1, size=(M, 2))
 
 # Set up NUTS sampler over our likelihood
 kernel = NUTS(rff_2D_spins_kappa)
-mcmc = MCMC(kernel,num_warmup=100,num_samples=500,num_chains=nChains)
+mcmc = MCMC(kernel,num_warmup=400,num_samples=800,num_chains=nChains)
 
 # Choose a random key and run over our model
 rng_key = random.PRNGKey(args.jax_seed)
