@@ -27,7 +27,8 @@ parser.add_argument("--Psi_event", type=float, default=2.0)
 parser.add_argument("--np_seed", type=int, default=42)
 parser.add_argument("--jax_seed", type=int, default=111)
 parser.add_argument("--num_warmup", type=int, default=500)
-parser.add_argument("--num_samples", type=int, default=800)
+parser.add_argument("--num_samples", type=int, default=1000)
+parser.add_argument("--var_threshold", type=float, default=None)
 parser.add_argument("--n_stride_save", type=int, default=100)
 parser.add_argument("--resume", type=str, default=None)
 args = parser.parse_args()
@@ -40,6 +41,7 @@ sample_limit = args.sample_limit
 injection_limit = args.injection_limit
 dPsi_max = args.Psi_max
 dPsi_event = args.Psi_event
+n_stride_save = min(args.n_stride_save, args.num_samples)
 
 # Get dictionaries holding injections and posterior samples
 injectionDict = getInjections(sample_limit=args.injection_limit)
@@ -75,7 +77,7 @@ epsilon_RFFs = np.random.normal(0, 1, size=(M, 2))
 
 # Set up NUTS sampler over our likelihood
 kernel = NUTS(rff_2D_spins_kappa)
-mcmc = MCMC(kernel,num_warmup=args.num_warmup,num_samples=args.n_stride_save,num_chains=nChains)
+mcmc = MCMC(kernel,num_warmup=args.num_warmup,num_samples=n_stride_save,num_chains=nChains)
 
 # Choose a random key (only used for warmup; a resumed run carries its own key)
 rng_key = random.PRNGKey(args.jax_seed)
@@ -91,10 +93,18 @@ meta = {
     'np_seed': args.np_seed,
     'jax_seed': args.jax_seed,
     'epsilon_RFFs': epsilon_RFFs,
+    'var_threshold': args.var_threshold
 }
 
+# Output filepath
+if args.var_threshold is None:
+    var_string = "None"
+else:
+    var_string = "{0:.1f}".format(args.var_threshold)
+out_base = "/shared/tac7/repositories/spins-redshift-2D-gp/output/rff_2D_all_PsiMax_{0:.0e}_PsiEvent_{1:.1f}_M_{2}_npseed_{3}_var_{4}".format(\
+        dPsi_max, dPsi_event, M, args.np_seed, var_string)
+
 # Run over our model, saving chain and sampler state every n_stride_save draws
-out_base = "/shared/tac7/repositories/spins-redshift-2D-gp/output/rff_2D_all_PsiMax_{0:.0e}_PsiEvent_{1:.1f}_M_{2}_npseed_{3}".format(dPsi_max, dPsi_event, M, args.np_seed)
-model_args = (flatSampleDict, injectionDict, epsilon_RFFs, rff_hyperparams)
+model_args = (flatSampleDict, injectionDict, epsilon_RFFs, rff_hyperparams, args.var_threshold)
 data = run_with_checkpoints(mcmc, rng_key_, model_args, out_base, meta,
-                            args.num_samples, args.n_stride_save, resume=args.resume)
+                            args.num_samples, n_stride_save, resume=args.resume)
