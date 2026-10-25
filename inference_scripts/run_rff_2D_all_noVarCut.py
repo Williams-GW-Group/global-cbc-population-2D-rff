@@ -16,6 +16,7 @@ print(jax.devices())
 sys.path.append('./../code/')
 from getData import *
 from rff_2D_all import rff_2D_spins_kappa
+from checkpoint_utils import run_with_checkpoints
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--M", type=int, default=100)
@@ -25,6 +26,10 @@ parser.add_argument("--Psi_max", type=float, default=1e6)
 parser.add_argument("--Psi_event", type=float, default=2.0)
 parser.add_argument("--np_seed", type=int, default=42)
 parser.add_argument("--jax_seed", type=int, default=111)
+parser.add_argument("--num_warmup", type=int, default=500)
+parser.add_argument("--num_samples", type=int, default=800)
+parser.add_argument("--n_stride_save", type=int, default=100)
+parser.add_argument("--resume", type=str, default=None)
 args = parser.parse_args()
 
 import numpy as np
@@ -70,14 +75,26 @@ epsilon_RFFs = np.random.normal(0, 1, size=(M, 2))
 
 # Set up NUTS sampler over our likelihood
 kernel = NUTS(rff_2D_spins_kappa)
-mcmc = MCMC(kernel,num_warmup=400,num_samples=800,num_chains=nChains)
+mcmc = MCMC(kernel,num_warmup=args.num_warmup,num_samples=args.n_stride_save,num_chains=nChains)
 
-# Choose a random key and run over our model
+# Choose a random key (only used for warmup; a resumed run carries its own key)
 rng_key = random.PRNGKey(args.jax_seed)
 rng_key,rng_key_ = random.split(rng_key)
-mcmc.run(rng_key_, flatSampleDict, injectionDict, epsilon_RFFs, rff_hyperparams)
-#mcmc.print_summary()
 
-# Save data
-data = az.from_numpyro(mcmc)
-data.to_netcdf("/shared/tac7/repositories/spins-redshift-2D-gp/output/rff_2D_all_PsiMax_{0:.0e}_PsiEvent_{1:.1f}_M_{2}_npseed_{3}.cdf".format(dPsi_max, dPsi_event, M, args.np_seed))
+# Run settings, checked against any checkpoint we resume from
+meta = {
+    'M': M,
+    'sample_limit': args.sample_limit,
+    'injection_limit': args.injection_limit,
+    'Psi_max': dPsi_max,
+    'Psi_event': dPsi_event,
+    'np_seed': args.np_seed,
+    'jax_seed': args.jax_seed,
+    'epsilon_RFFs': epsilon_RFFs,
+}
+
+# Run over our model, saving chain and sampler state every n_stride_save draws
+out_base = "/shared/tac7/repositories/spins-redshift-2D-gp/output/rff_2D_all_PsiMax_{0:.0e}_PsiEvent_{1:.1f}_M_{2}_npseed_{3}".format(dPsi_max, dPsi_event, M, args.np_seed)
+model_args = (flatSampleDict, injectionDict, epsilon_RFFs, rff_hyperparams)
+data = run_with_checkpoints(mcmc, rng_key_, model_args, out_base, meta,
+                            args.num_samples, args.n_stride_save, resume=args.resume)
