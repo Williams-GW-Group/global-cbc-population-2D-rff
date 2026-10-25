@@ -3,6 +3,7 @@ import pickle
 import jax
 import numpy as np
 import arviz as az
+import xarray as xr
 
 
 def save_checkpoint(path: str, state, n_draws: int, cdf_path: str, meta: dict) -> None:
@@ -84,8 +85,42 @@ def check_meta(saved: dict, current: dict) -> None:
             raise ValueError("Checkpoint and current run disagree on '{0}'".format(key))
 
 
+def concat_draws(data: xr.DataTree, chunk: xr.DataTree) -> xr.DataTree:
+
+    """
+    Helper function to append `chunk` to `data` along the draw dimension.
+    Needed because ArviZ >= 1.0 no longer provides `az.concat`.
+
+    Parameters
+    ----------
+    data : xr.DataTree
+        Existing cumulative chain
+    chunk : xr.DataTree
+        New draws to append
+
+    Returns
+    -------
+    xr.DataTree
+        Combined chain, with draw coordinates reset to 0, 1, 2, ...
+    """
+
+    # Concatenate each group that has a draw dimension; copy others as-is
+    groups = {}
+    for name in data.children:
+        ds_old = data[name].to_dataset()
+        if 'draw' in ds_old.dims:
+            ds = xr.concat([ds_old, chunk[name].to_dataset()], dim='draw')
+            groups[name] = ds.assign_coords(draw=np.arange(ds.sizes['draw']))
+        else:
+            groups[name] = ds_old
+
+    combined = xr.DataTree.from_dict(groups)
+    combined.attrs = data.attrs
+    return combined
+
+
 def run_with_checkpoints(mcmc, rng_key, model_args: tuple, out_base: str, meta: dict,
-                         num_samples: int, n_stride: int, resume: str = None) -> az.InferenceData:
+                         num_samples: int, n_stride: int, resume: str = None) -> xr.DataTree:
 
     """
     Function to run numpyro MCMC in chunks of `n_stride` draws, saving the
@@ -117,7 +152,7 @@ def run_with_checkpoints(mcmc, rng_key, model_args: tuple, out_base: str, meta: 
 
     Returns
     -------
-    az.InferenceData
+    xr.DataTree
         Cumulative posterior chain
     """
 
@@ -135,7 +170,7 @@ def run_with_checkpoints(mcmc, rng_key, model_args: tuple, out_base: str, meta: 
 
         # Reload existing chain, trimming any draws saved after the checkpoint
         if n_draws > 0:
-            data = az.from_netcdf(cdf_path).isel(draw=slice(0, n_draws))
+            data = az.from_netcdf(cdf_path).isel(draw=slice(0, n_draws)).load()
         else:
             data = None
 
@@ -162,7 +197,7 @@ def run_with_checkpoints(mcmc, rng_key, model_args: tuple, out_base: str, meta: 
         if data is None:
             data = chunk
         else:
-            data = az.concat(data, chunk, dim='draw', reset_dim=True)
+            data = concat_draws(data, chunk)
         n_draws += n_stride
 
         # Save chain first, then sampler state (see `n_draws` in `save_checkpoint`)
