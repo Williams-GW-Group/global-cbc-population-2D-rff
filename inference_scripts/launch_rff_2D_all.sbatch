@@ -1,7 +1,7 @@
 #!/bin/bash
 
 #SBATCH --job-name=rff_2d_all
-#SBATCH --array=1
+#SBATCH --array=1-6
 #SBATCH --output=logs/%x_%A_%a.out
 #SBATCH --error=logs/%x_%A_%a.err
 #SBATCH --time=12:00:00
@@ -10,7 +10,7 @@
 #SBATCH --mem=80G
 
 # Print the task id.
-args=$(sed -n "${SLURM_ARRAY_TASK_ID}p" params_rff_2D_all.txt)
+args=$(sed -n "${SLURM_ARRAY_TASK_ID}p" params_rff_2D_all.txt.rescue)
 echo "Task ${SLURM_ARRAY_TASK_ID}: ${args}"
 
 nvidia-smi

@@ -13,8 +13,6 @@ from gwpoptools.spin_models import *
 from gwpoptools.redshift_models import *
 from utils import rff_sum
 
-tmp_min = 3.
-
 def rff_2D_spins_kappa(flatSampleDict, injectionDict, epsilon_RFFs, rff_hyperparams, var_threshold=None):
 
     """

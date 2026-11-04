@@ -26,6 +26,7 @@ parser.add_argument("--Psi_max", type=float, default=1e6)
 parser.add_argument("--Psi_event", type=float, default=2.0)
 parser.add_argument("--np_seed", type=int, default=42)
 parser.add_argument("--jax_seed", type=int, default=111)
+parser.add_argument("--max_tree_depth", type=int, default=9)
 parser.add_argument("--num_warmup", type=int, default=500)
 parser.add_argument("--num_samples", type=int, default=1000)
 parser.add_argument("--var_threshold", type=float, default=None)
@@ -76,7 +77,7 @@ rff_hyperparams = {
 epsilon_RFFs = np.random.normal(0, 1, size=(M, 2))
 
 # Set up NUTS sampler over our likelihood
-kernel = NUTS(rff_2D_spins_kappa)
+kernel = NUTS(rff_2D_spins_kappa, max_tree_depth=args.max_tree_depth)
 mcmc = MCMC(kernel,num_warmup=args.num_warmup,num_samples=n_stride_save,num_chains=nChains)
 
 # Choose a random key (only used for warmup; a resumed run carries its own key)
@@ -93,7 +94,8 @@ meta = {
     'np_seed': args.np_seed,
     'jax_seed': args.jax_seed,
     'epsilon_RFFs': epsilon_RFFs,
-    'var_threshold': args.var_threshold
+    'var_threshold': args.var_threshold,
+    'max_tree_depth': args.max_tree_depth
 }
 
 # Output filepath
