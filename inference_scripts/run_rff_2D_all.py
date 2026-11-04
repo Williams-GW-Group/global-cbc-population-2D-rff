@@ -15,7 +15,7 @@ print(jax.devices())
 
 sys.path.append('./../code/')
 from getData import *
-from rff_2D_all import rff_2D_spins_kappa
+from rff_2D_all import rff_2D_all
 from checkpoint_utils import run_with_checkpoints
 
 parser = argparse.ArgumentParser()
@@ -77,7 +77,7 @@ rff_hyperparams = {
 epsilon_RFFs = np.random.normal(0, 1, size=(M, 2))
 
 # Set up NUTS sampler over our likelihood
-kernel = NUTS(rff_2D_spins_kappa, max_tree_depth=args.max_tree_depth)
+kernel = NUTS(rff_2D_all, max_tree_depth=args.max_tree_depth)
 mcmc = MCMC(kernel,num_warmup=args.num_warmup,num_samples=n_stride_save,num_chains=nChains)
 
 # Choose a random key (only used for warmup; a resumed run carries its own key)
