@@ -1,0 +1,8 @@
+--Psi_max 1e5 --Psi_event 1.2 --M 300 --jax_seed 17 --np_seed 11 --max_tree_depth 9
+--Psi_max 1e5 --Psi_event 1.2 --M 300 --jax_seed 17 --np_seed 11 --max_tree_depth 9 --var_threshold 3
+--Psi_max 1e5 --Psi_event 1.2 --M 300 --jax_seed 17 --np_seed 11 --max_tree_depth 9 --var_threshold 2
+--Psi_max 1e5 --Psi_event 1.2 --M 300 --jax_seed 17 --np_seed 11 --max_tree_depth 9 --var_threshold 1
+--Psi_max 1e5 --Psi_event 1.3 --M 300 --jax_seed 17 --np_seed 11 --max_tree_depth 9
+--Psi_max 1e5 --Psi_event 1.3 --M 300 --jax_seed 17 --np_seed 11 --max_tree_depth 9 --var_threshold 3
+--Psi_max 1e5 --Psi_event 1.3 --M 300 --jax_seed 17 --np_seed 11 --max_tree_depth 9 --var_threshold 2
+--Psi_max 1e5 --Psi_event 1.3 --M 300 --jax_seed 17 --np_seed 11 --max_tree_depth 9 --var_threshold 1

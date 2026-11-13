@@ -142,7 +142,8 @@ if __name__=="__main__":
     #max_m1s = [test[event]['m1'] for event in test]
     #print(np.max(max_m1s))
     #print("Samples: ", len(test))
-    test_inj = getInjections()
+    test_inj = getInjections(min_mass=0)
     print(np.max(test_inj['m1']), np.min(test_inj['m1']))
+    print(np.max(test_inj['m2']), np.min(test_inj['m2']))
     #print("Number of injections:", test_inj['m1'].size)
 

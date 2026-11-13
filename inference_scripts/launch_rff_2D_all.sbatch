@@ -10,7 +10,7 @@
 #SBATCH --mem=80G
 
 # Print the task id.
-args=$(sed -n "${SLURM_ARRAY_TASK_ID}p" params_rff_2D_all_noVarCut.txt)
+args=$(sed -n "${SLURM_ARRAY_TASK_ID}p" params_rff_2D_all.txt.rescue)
 echo "Task ${SLURM_ARRAY_TASK_ID}: ${args}"
 
 nvidia-smi
@@ -23,4 +23,4 @@ cd /shared/tac7/repositories/spins-redshift-2D-gp/inference_scripts
 source /shared/bin/anaconda3/etc/profile.d/conda.sh
 conda activate spins-redshift-2D-gp
 
-python run_rff_2D_all_noVarCut.py $args
+python run_rff_2D_all.py $args
