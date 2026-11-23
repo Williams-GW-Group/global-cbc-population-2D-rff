@@ -52,7 +52,8 @@ def getInjections(sample_limit=False, min_mass=3, max_mass=None):
     return injectionDict
 
 
-def getSamples(sample_limit=2000, bbh_only=True, min_mass=3, max_mass=None):
+def getSamples(sample_limit=2000, bbh_only=True, min_mass=3, max_mass=None,
+               data_dir='/shared/tac7/lvk-data-releases/scratch/'):
 
     """
     Function to load and preprocess BBH posterior samples for use in numpyro likelihood functions.
@@ -63,6 +64,8 @@ def getSamples(sample_limit=2000, bbh_only=True, min_mass=3, max_mass=None):
         Number of posterior samples to retain for each event, for use in population inference (default 2000)
     bbh_only : bool
         If True, will exclude samples for BNS, NSBH, and mass-gap events (default True)
+    data_dir : str
+        Directory containing preprocessed sample dictionaries (default is the cluster path)
 
     Returns
     -------
@@ -72,9 +75,9 @@ def getSamples(sample_limit=2000, bbh_only=True, min_mass=3, max_mass=None):
 
     # Load dictionary with preprocessed posterior samples
     sampleDict = {}
-    sampleDict.update(np.load('/shared/tac7/lvk-data-releases/scratch/sampleDict_FAR_1_in_1_yr.pickle', allow_pickle=True))
-    sampleDict.update(np.load('/shared/tac7/lvk-data-releases/scratch/sampleDict_GWTC4p1_cat_18965dda8_5_date_260614.npy', allow_pickle=True)[()])
-    sampleDict.update(np.load('/shared/tac7/lvk-data-releases/scratch/sampleDict_GWTC5p0_cat_29ebe06b7_25_date_260614.npy', allow_pickle=True)[()])
+    sampleDict.update(np.load(os.path.join(data_dir, 'sampleDict_FAR_1_in_1_yr.pickle'), allow_pickle=True))
+    sampleDict.update(np.load(os.path.join(data_dir, 'sampleDict_GWTC4p1_cat_18965dda8_5_date_260614.npy'), allow_pickle=True)[()])
+    sampleDict.update(np.load(os.path.join(data_dir, 'sampleDict_GWTC5p0_cat_29ebe06b7_25_date_260614.npy'), allow_pickle=True)[()])
 
     # Remove non-BBH events, if desired
     non_bbh = ['GW170817','S190425z','S190426c','S190814bv','S190917u','S200105ae','S200115j', 'GW230529_181500']
