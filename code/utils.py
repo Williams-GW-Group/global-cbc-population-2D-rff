@@ -1,5 +1,8 @@
+import arviz as az
 import jax
 import jax.numpy as jnp
+import numpy as np
+import xarray as xr
 
 def rff_sum(x: jnp.ndarray, omegas: jnp.ndarray, a: jnp.ndarray, b: jnp.ndarray,
             chunk_size: int = 350000) -> jnp.ndarray:
@@ -53,3 +56,80 @@ def rff_sum(x: jnp.ndarray, omegas: jnp.ndarray, a: jnp.ndarray, b: jnp.ndarray,
     # K RFFs: reshape (n_chunks, K, chunk_size) to (K, N), dropping the padding
     return f.transpose(1, 0, 2).reshape(a.shape[1], -1)[:, :N]
 
+
+def concat_chains(paths: list[str]) -> xr.DataTree:
+
+    """
+    Stack runs as separate chains, for diagnostics (R-hat, ESS, trace plots).
+    Longer runs are cut to the shortest run's length, keeping their first draws.
+
+    Parameters
+    ----------
+    paths : list[str]
+        Paths to .cdf files, one per run
+
+    Returns
+    -------
+    xr.DataTree
+        Combined results, with chains renumbered 0, 1, 2, ...
+    """
+
+    trees = [az.from_netcdf(p).load() for p in paths]
+
+    # Trim all runs to the shortest draw count
+    n_draws = [t['posterior'].sizes['draw'] for t in trees]
+    n_min = min(n_draws)
+    if len(set(n_draws)) > 1:
+        print("concat_chains: draw counts differ ({0}); keeping the first {1} draws of each run".format(
+            dict(zip(paths, n_draws)), n_min))
+        trees = [t.isel(draw=slice(0, n_min)) for t in trees]
+
+    # Stack groups along chain and renumber chains 0, 1, 2, ...
+    # Groups without a chain dim (e.g. observed_data) are kept from the first run
+    groups = {}
+    for name in trees[0].children:
+        ds_list = [t[name].to_dataset() for t in trees]
+        if 'chain' in ds_list[0].dims:
+            ds = xr.concat(ds_list, dim='chain')
+            groups[name] = ds.assign_coords(chain=np.arange(ds.sizes['chain']))
+        else:
+            groups[name] = ds_list[0]
+
+    combined = xr.DataTree.from_dict(groups)
+    combined.attrs = trees[0].attrs
+    return combined
+
+
+def pool_draws(paths: list[str]) -> xr.DataTree:
+
+    """
+    Pool every draw from every run, end to end along draw, for posterior
+    estimates. Do not use the result for convergence diagnostics.
+
+    Parameters
+    ----------
+    paths : list[str]
+        Paths to .cdf files, one per run
+
+    Returns
+    -------
+    xr.DataTree
+        Combined results, with draws renumbered 0, 1, 2, ...
+    """
+
+    trees = [az.from_netcdf(p).load() for p in paths]
+
+    # Join groups end to end along draw and renumber draws 0, 1, 2, ...
+    # Groups without a draw dim (e.g. observed_data) are kept from the first run
+    groups = {}
+    for name in trees[0].children:
+        ds_list = [t[name].to_dataset() for t in trees]
+        if 'draw' in ds_list[0].dims:
+            ds = xr.concat(ds_list, dim='draw')
+            groups[name] = ds.assign_coords(draw=np.arange(ds.sizes['draw']))
+        else:
+            groups[name] = ds_list[0]
+
+    combined = xr.DataTree.from_dict(groups)
+    combined.attrs = trees[0].attrs
+    return combined
