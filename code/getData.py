@@ -12,8 +12,15 @@ def getInjections(sample_limit=False, min_mass=3, max_mass=None):
 
     Parameters
     ----------
-    O4 : bool
-        Declare whether to include O4 data
+    sample_limit : bool or int
+        If passed, restrict to the requested number of injections.
+        Otherwise all available injections are used. Default `False` 
+    min_mass : float
+        Minimum mass below which to discard injections.
+        Default `3.0`
+    max_mass : float
+        If provided, maximum mass about which to discard injections.
+        Default `None`
 
     Returns
     ------- 
@@ -38,8 +45,6 @@ def getInjections(sample_limit=False, min_mass=3, max_mass=None):
         if key!='nTrials' and key!='time' and key!='checksum':
             injectionDict[key] = injectionDict[key][to_keep]
 
-    print(injectionDict['m1'].size)
-
     if sample_limit:
         originalCount = injectionDict['m1'].size
         injections_to_keep = np.random.choice(np.arange(injectionDict['m1'].size), size=sample_limit)
@@ -61,11 +66,19 @@ def getSamples(sample_limit=2000, bbh_only=True, min_mass=3, max_mass=None,
     Parameters
     ----------
     sample_limit : int
-        Number of posterior samples to retain for each event, for use in population inference (default 2000)
+        Number of posterior samples to retain for each event, for use in population inference.
+        Default `2000`.
     bbh_only : bool
-        If True, will exclude samples for BNS, NSBH, and mass-gap events (default True)
+        If True, will exclude samples for BNS, NSBH, and mass-gap events.
+        Default `True`.
+    min_mass : float
+        Minimum mass below which to discard posterior samples.
+        Default `3.0`
+    max_mass : float or `None`
+        Maximum mass above which to discard posterior samples.
+        Default `None`
     data_dir : str
-        Directory containing preprocessed sample dictionaries (default is the cluster path)
+        Directory containing preprocessed sample dictionaries
 
     Returns
     -------
@@ -123,7 +136,8 @@ def flattenSamples(sampleDict):
         'event_ids' (sorted integer event label for each sample) and 'n_per_event' (number of samples in each event)
     """
 
-    # Event order is fixed by the dictionary's key order, so that event_ids is sorted
+    # List of events. This will serve to fix the ordering of samples
+    # in flattened sets of concatenated samples
     events = list(sampleDict.keys())
 
     # Concatenate samples across events

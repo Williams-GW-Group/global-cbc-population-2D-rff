@@ -4,8 +4,12 @@ import jax.numpy as jnp
 import numpy as np
 import xarray as xr
 
-def rff_sum(x: jnp.ndarray, omegas: jnp.ndarray, a: jnp.ndarray, b: jnp.ndarray,
-            chunk_size: int = 350000) -> jnp.ndarray:
+def rff_sum(
+        x: jnp.ndarray,
+        omegas: jnp.ndarray,
+        a: jnp.ndarray,
+        b: jnp.ndarray,
+        chunk_size: int = 350000):
 
     """
     Helper function to evaluate the core RFF sum over a*cos(omega*x) + b*sin(omega*x)
@@ -18,7 +22,7 @@ def rff_sum(x: jnp.ndarray, omegas: jnp.ndarray, a: jnp.ndarray, b: jnp.ndarray,
     Parameters
     ----------
     x : jnp.ndarray
-        Points at which to evaluate the sum, shape (d, N)
+        Points in parameter space at which to evaluate the sum, shape (d, N)
     omegas : jnp.ndarray
         RFF frequencies, shape (M, d)
     a, b : jnp.ndarray
@@ -57,16 +61,17 @@ def rff_sum(x: jnp.ndarray, omegas: jnp.ndarray, a: jnp.ndarray, b: jnp.ndarray,
     return f.transpose(1, 0, 2).reshape(a.shape[1], -1)[:, :N]
 
 
-def concat_chains(paths: list[str]) -> xr.DataTree:
+def concat_chains(paths):
 
     """
-    Stack runs as separate chains, for diagnostics (R-hat, ESS, trace plots).
-    Longer runs are cut to the shortest run's length, keeping their first draws.
+    Helper function to load in multiple numpyro runs and stack together
+    into a single DataTree as separate chains. Longer runs are cut to the shortest run's
+    length, keeping their first draws.
 
     Parameters
     ----------
-    paths : list[str]
-        Paths to .cdf files, one per run
+    paths : list
+        List of paths to .cdf files to be joined as separate chains
 
     Returns
     -------
@@ -74,6 +79,7 @@ def concat_chains(paths: list[str]) -> xr.DataTree:
         Combined results, with chains renumbered 0, 1, 2, ...
     """
 
+    # Load individual files
     trees = [az.from_netcdf(p).load() for p in paths]
 
     # Trim all runs to the shortest draw count
@@ -100,16 +106,16 @@ def concat_chains(paths: list[str]) -> xr.DataTree:
     return combined
 
 
-def pool_draws(paths: list[str]) -> xr.DataTree:
+def pool_draws(paths):
 
     """
-    Pool every draw from every run, end to end along draw, for posterior
-    estimates. Do not use the result for convergence diagnostics.
+    Helper function to directly merge numpyro results from different runs
+    into a single set of samples.
 
     Parameters
     ----------
-    paths : list[str]
-        Paths to .cdf files, one per run
+    paths : list
+        Paths to .cdf files to be stacked
 
     Returns
     -------
