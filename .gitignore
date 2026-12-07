@@ -219,3 +219,7 @@ __marimo__/
 
 # Figures
 figures/*png
+figures/*pdf
+
+# Output datafiles
+output/*
