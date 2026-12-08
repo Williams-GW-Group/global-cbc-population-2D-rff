@@ -155,6 +155,7 @@ def generate_results_over_grid(LNMTOT, Q, samps_file, M=400):
     return R_lnM_qs, mu_chi_lnM_qs, logsig_chi_lnM_qs, kappa_lnM_qs
 
 
+"""
 ############
 # All CBCs
 ############
@@ -200,3 +201,114 @@ with h5py.File("rff_grid_results_allTypes_261202_PsiMax_1e+05_PsiEvent_1.3_M_400
 
     grids['ln_total_mass'].attrs['units'] = "ln_Msun"
     grids['mass_ratio'].attrs['units'] = "None"
+"""
+
+"""
+############
+# BBHs
+############
+
+filepath = "rff_BBH_261202_PsiMax_1e+05_PsiEvent_1.3_M_400_var_None.h5"
+with open(filepath, "rb") as f:
+    filepath_md5 = hashlib.file_digest(f, "md5").hexdigest()
+
+# Set up grid over total mass and mass ratio space
+lnMtot_grid = np.linspace(np.log(3), np.log(1000), 200)
+q_grid = np.linspace(0.05, 1, 199)
+LNMTOT, Q = np.meshgrid(lnMtot_grid, q_grid)
+
+# Evaluate RFFs
+R_lnM_qs, mu_chi_lnM_qs, logsig_chi_lnM_qs, kappa_lnM_qs \
+    = generate_results_over_grid(LNMTOT, Q, filepath, 400)
+
+with h5py.File("rff_grid_results_BBH_261202_PsiMax_1e+05_PsiEvent_1.3_M_400_var_None.h5", "w") as f:
+
+    # File-level attributes
+    f.attrs["author"] = "Tom Callister"
+    f.attrs["created_utc"] = datetime.now(timezone.utc).isoformat()
+    f.attrs["zenodo_doi"] = "10.5281/zenodo.24910907"
+    f.attrs["created_by"] = "make_h5_gridded_rff_results.py"
+    f.attrs["created_from"] = (filepath, filepath_md5)
+
+    # Create posterior surface dataset
+    post = f.create_group("posterior")
+    post.create_dataset("rate", data=R_lnM_qs, dtype=np.float32, compression='gzip')
+    post.create_dataset("mean_chi_effective", data=mu_chi_lnM_qs, dtype=np.float32, compression='gzip')
+    post.create_dataset("log10_std_chi_effective", data=logsig_chi_lnM_qs, dtype=np.float32, compression='gzip')
+    post.create_dataset("kappa", data=kappa_lnM_qs, dtype=np.float32, compression='gzip')
+
+    post['rate'].attrs['units'] = "Gpc^{-3} yr^{-1}" 
+    post['mean_chi_effective'].attrs['units'] = "None" 
+    post['log10_std_chi_effective'].attrs['units'] = "None" 
+    post['kappa'].attrs['units'] = "None" 
+
+    # Record grid locations
+    grids = f.create_group("mass_grids")
+    grids.create_dataset("ln_total_mass", data=LNMTOT, dtype=np.float32)
+    grids.create_dataset("mass_ratio", data=Q, dtype=np.float32)
+
+    grids['ln_total_mass'].attrs['units'] = "ln_Msun"
+    grids['mass_ratio'].attrs['units'] = "None"
+"""
+
+#######################
+# BBH, mass ratio bins
+#######################
+
+filepath = "rff_BBH_261202_PsiMax_1e+05_PsiEvent_1.3_M_400_var_None.h5"
+with open(filepath, "rb") as f:
+    filepath_md5 = hashlib.file_digest(f, "md5").hexdigest()
+
+# Set up grid over total mass and specify mass ratio bins
+lnMtot_grid = np.linspace(np.log(3), np.log(1000), 200)
+q_bins = np.arange(0, 1.2, 0.2)
+n_q_per_bin = 40
+
+with h5py.File("rff_grid_results_BBH_by_massratio_261202_PsiMax_1e+05_PsiEvent_1.3_M_400_var_None.h5", "w") as f:
+
+    # File-level attributes
+    f.attrs["author"] = "Tom Callister"
+    f.attrs["created_utc"] = datetime.now(timezone.utc).isoformat()
+    f.attrs["zenodo_doi"] = "10.5281/zenodo.24910907"
+    f.attrs["created_by"] = "make_h5_gridded_rff_results.py"
+    f.attrs["created_from"] = (filepath, filepath_md5)
+
+    # Loop across mass ratio bins
+    for j in range(q_bins.size - 1):
+
+        # Construct mass ratio grid across bins and mesh with total masses
+        binned_q_grid = np.linspace(q_bins[j], q_bins[j+1], n_q_per_bin)
+        binned_LNMTOT, binned_Q = np.meshgrid(lnMtot_grid, binned_q_grid)
+        binned_LNMTOT_1d = binned_LNMTOT.reshape(-1)
+        binned_Q_1d = binned_Q.reshape(-1)
+
+        # Evaluate RFFs
+        R_lnM_qs_withinBin, mu_chi_lnM_qs_withinBin, logsig_chi_lnM_qs_withinBin, kappa_lnM_qs_withinBin \
+            = generate_results_over_grid(binned_LNMTOT, binned_Q, filepath, 400)
+
+        R_lnM_qs_integrated = np.trapezoid(R_lnM_qs_withinBin, binned_q_grid, axis=1)
+        mu_chis_lnM_qs_integrated = np.trapezoid(mu_chi_lnM_qs_withinBin*R_lnM_qs_withinBin, binned_q_grid, axis=1)/R_lnM_qs_integrated
+        logsig_chis_lnM_qs_integrated = np.trapezoid(logsig_chi_lnM_qs_withinBin*R_lnM_qs_withinBin, binned_q_grid, axis=1)/R_lnM_qs_integrated
+        kappa_lnM_qs_integrated = np.trapezoid(kappa_lnM_qs_withinBin*R_lnM_qs_withinBin, binned_q_grid, axis=1)/R_lnM_qs_integrated
+
+        # Create posterior surface dataset
+        bin_group = f.create_group(f"qbin_{j}")
+
+        post = bin_group.create_group("posterior")
+        post.create_dataset("rate", data=R_lnM_qs_integrated, dtype=np.float32, compression='gzip')
+        post.create_dataset("mean_chi_effective", data=mu_chis_lnM_qs_integrated, dtype=np.float32, compression='gzip')
+        post.create_dataset("log10_std_chi_effective", data=logsig_chis_lnM_qs_integrated, dtype=np.float32, compression='gzip')
+        post.create_dataset("kappa", data=kappa_lnM_qs_integrated, dtype=np.float32, compression='gzip')
+
+        post['rate'].attrs['units'] = "Gpc^{-3} yr^{-1}" 
+        post['mean_chi_effective'].attrs['units'] = "None" 
+        post['log10_std_chi_effective'].attrs['units'] = "None" 
+        post['kappa'].attrs['units'] = "None" 
+
+        # Record grid locations
+        grids = bin_group.create_group("mass_grids")
+        grids.create_dataset("ln_total_mass", data=lnMtot_grid, dtype=np.float32)
+        grids.create_dataset("mass_ratio_bounds", data=(q_bins[j], q_bins[j+1]), dtype=np.float32)
+
+        grids['ln_total_mass'].attrs['units'] = "ln_Msun"
+        grids['mass_ratio_bounds'].attrs['units'] = "None"
