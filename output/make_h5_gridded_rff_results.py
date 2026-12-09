@@ -251,6 +251,7 @@ with h5py.File("rff_grid_results_BBH_261202_PsiMax_1e+05_PsiEvent_1.3_M_400_var_
     grids['mass_ratio'].attrs['units'] = "None"
 """
 
+"""
 #######################
 # BBH, mass ratio bins
 #######################
@@ -312,3 +313,117 @@ with h5py.File("rff_grid_results_BBH_by_massratio_261202_PsiMax_1e+05_PsiEvent_1
 
         grids['ln_total_mass'].attrs['units'] = "ln_Msun"
         grids['mass_ratio_bounds'].attrs['units'] = "None"
+"""
+
+"""
+##########################
+# All CBCs, lnm1 vs. lnm2
+##########################
+
+filepath = "rff_allTypes_261202_PsiMax_1e+05_PsiEvent_1.3_M_400_var_None.h5"
+with open(filepath, "rb") as f:
+    filepath_md5 = hashlib.file_digest(f, "md5").hexdigest()
+
+# Set up grid over component masses
+lnm1_grid = np.linspace(np.log(1), np.log(1000), 200)
+lnm2_grid = np.linspace(np.log(1), np.log(1000), 200)
+m1_grid = np.exp(lnm1_grid)
+m2_grid = np.exp(lnm2_grid)
+
+# Covert
+LNM1, LNM2 = np.meshgrid(lnm1_grid, lnm2_grid)
+MTOT = np.exp(LNM1) + np.exp(LNM2)
+LNMTOT = np.log(MTOT)
+Q = np.exp(LNM2)/np.exp(LNM1)
+
+# Evaluate RFFs
+R_lnM_qs, mu_chi_lnM_qs, logsig_chi_lnM_qs, kappa_lnM_qs \
+    = generate_results_over_grid(LNMTOT, Q, filepath, 400)
+
+# Jacobian to lnm1 vs. lnm2 space
+R_lnm1_lnm2s = R_lnM_qs * Q
+
+with h5py.File("rff_grid_results_allTypes_m1m2_261202_PsiMax_1e+05_PsiEvent_1.3_M_400_var_None.h5", "w") as f:
+
+    # File-level attributes
+    f.attrs["author"] = "Tom Callister"
+    f.attrs["created_utc"] = datetime.now(timezone.utc).isoformat()
+    f.attrs["zenodo_doi"] = "10.5281/zenodo.24910907"
+    f.attrs["created_by"] = "make_h5_gridded_rff_results.py"
+    f.attrs["created_from"] = (filepath, filepath_md5)
+
+    # Create posterior surface dataset
+    post = f.create_group("posterior")
+    post.create_dataset("rate", data=R_lnm1_lnm2s, dtype=np.float32, compression='gzip')
+    post.create_dataset("mean_chi_effective", data=mu_chi_lnM_qs, dtype=np.float32, compression='gzip')
+    post.create_dataset("log10_std_chi_effective", data=logsig_chi_lnM_qs, dtype=np.float32, compression='gzip')
+    post.create_dataset("kappa", data=kappa_lnM_qs, dtype=np.float32, compression='gzip')
+
+    post['rate'].attrs['units'] = "Gpc^{-3} yr^{-1}" 
+    post['mean_chi_effective'].attrs['units'] = "None" 
+    post['log10_std_chi_effective'].attrs['units'] = "None" 
+    post['kappa'].attrs['units'] = "None" 
+
+    # Record grid locations
+    grids = f.create_group("mass_grids")
+    grids.create_dataset("ln_m1", data=LNM1, dtype=np.float32)
+    grids.create_dataset("ln_m2", data=LNM2, dtype=np.float32)
+
+    grids['ln_m1'].attrs['units'] = "ln_Msun"
+    grids['ln_m2'].attrs['units'] = "ln_Msun"
+"""
+
+
+##########################
+# All CBCs, lnm1 vs. q
+##########################
+
+filepath = "rff_allTypes_261202_PsiMax_1e+05_PsiEvent_1.3_M_400_var_None.h5"
+with open(filepath, "rb") as f:
+    filepath_md5 = hashlib.file_digest(f, "md5").hexdigest()
+
+# Set up grid
+lnm1_grid = np.linspace(np.log(1), np.log(500), 200)
+m1_grid = np.exp(lnm1_grid)
+q_grid = np.linspace(0.05, 1, 199)
+
+LNM1, Q = np.meshgrid(lnm1_grid, q_grid)
+M1 = np.exp(LNM1)
+M2 = Q*M1
+LNMTOT = np.log(M1+M2)
+
+# Evaluate RFFs
+R_lnM_qs, mu_chi_lnM_qs, logsig_chi_lnM_qs, kappa_lnM_qs \
+    = generate_results_over_grid(LNMTOT, Q, filepath, 400)
+
+# Jacobian to lnm1 vs. q is unity
+R_lnm1_qs = R_lnM_qs
+
+with h5py.File("rff_grid_results_allTypes_m1q_261202_PsiMax_1e+05_PsiEvent_1.3_M_400_var_None.h5", "w") as f:
+
+    # File-level attributes
+    f.attrs["author"] = "Tom Callister"
+    f.attrs["created_utc"] = datetime.now(timezone.utc).isoformat()
+    f.attrs["zenodo_doi"] = "10.5281/zenodo.24910907"
+    f.attrs["created_by"] = "make_h5_gridded_rff_results.py"
+    f.attrs["created_from"] = (filepath, filepath_md5)
+
+    # Create posterior surface dataset
+    post = f.create_group("posterior")
+    post.create_dataset("rate", data=R_lnm1_qs, dtype=np.float32, compression='gzip')
+    post.create_dataset("mean_chi_effective", data=mu_chi_lnM_qs, dtype=np.float32, compression='gzip')
+    post.create_dataset("log10_std_chi_effective", data=logsig_chi_lnM_qs, dtype=np.float32, compression='gzip')
+    post.create_dataset("kappa", data=kappa_lnM_qs, dtype=np.float32, compression='gzip')
+
+    post['rate'].attrs['units'] = "Gpc^{-3} yr^{-1}" 
+    post['mean_chi_effective'].attrs['units'] = "None" 
+    post['log10_std_chi_effective'].attrs['units'] = "None" 
+    post['kappa'].attrs['units'] = "None" 
+
+    # Record grid locations
+    grids = f.create_group("mass_grids")
+    grids.create_dataset("ln_m1", data=LNM1, dtype=np.float32)
+    grids.create_dataset("mass_ratio", data=Q, dtype=np.float32)
+
+    grids['ln_m1'].attrs['units'] = "ln_Msun"
+    grids['mass_ratio'].attrs['units'] = "None"
