@@ -9,10 +9,10 @@ matplotlib.use('Agg')
 import matplotlib.pylab as plt
 
 # Tables of each event's membership probabilities in the (M_tot, q) clusters, read from the hdf5 file
-# saved by cluster_membership_2D.ipynb. Writes a browsable table (cluster_membership_2D_browse.html)
+# saved by compute_cluster_membership_probs.ipynb. Writes a browsable table (cluster_membership_2D_browse.html)
 # linking to the figures made by plot_reweighted_posteriors.py.
 # Run from the figures/ directory, e.g.
-#   python make_cluster_membership_tables.py ../output/cluster_membership_2D_<run_name>.h5
+#   python make_cluster_membership_tables.py ../output/cluster_membership.h5
 parser = argparse.ArgumentParser()
 parser.add_argument("results_file", type=str)
 args = parser.parse_args()
@@ -21,7 +21,7 @@ args = parser.parse_args()
 def load_results(filename):
 
     """
-    Helper function to load cluster membership results saved by `cluster_membership_2D.ipynb`
+    Helper function to load cluster membership results saved by `compute_cluster_membership_probs.ipynb`
 
     Parameters
     ----------
@@ -31,28 +31,20 @@ def load_results(filename):
     Returns
     -------
     results : dict
-        Nested dictionary, results[event][model][key], with keys 'prob', 'prob_draws',
+        Nested dictionary, results[event][model][key], with keys 'prob',
         'm1', 'm2', 'z', 'Xeff', 'Mtot', and 'q'
-    event_medians : dict
-        For each event, dictionary with original posterior medians 'Mtot_med' and 'q_med'
     """
 
     results = {}
-    event_medians = {}
     with h5py.File(filename, 'r') as f:
         for event in f:
-
-            event_medians[event] = {}
-            event_medians[event]['Mtot_med'] = f[event].attrs['Mtot_med']
-            event_medians[event]['q_med'] = f[event].attrs['q_med']
-
             results[event] = {}
             for model in f[event]:
                 results[event][model] = {}
                 for key in f[event][model]:
                     results[event][model][key] = f[event][model][key][()]
 
-    return results, event_medians
+    return results
 
 
 def cell_color(prob):
@@ -82,7 +74,7 @@ def cell_color(prob):
     return bg_color, text_color
 
 
-results, event_medians = load_results(args.results_file)
+results = load_results(args.results_file)
 events = list(results.keys())
 
 # Probability columns: every model except 'full', which has probability one by construction.
@@ -90,16 +82,14 @@ events = list(results.keys())
 prob_cols = ['T1', 'T2', 'T3', 'M1', 'M2', 'M3', 'none']
 
 # Build table of membership probabilities, one row per event
-table = pd.DataFrame(index=events, columns=['Mtot (med)', 'q (med)'] + prob_cols, dtype=float)
+table = pd.DataFrame(index=events, columns=prob_cols, dtype=float)
 table.index.name = 'event'
 for event in events:
-    table.loc[event, 'Mtot (med)'] = event_medians[event]['Mtot_med']
-    table.loc[event, 'q (med)'] = event_medians[event]['q_med']
     for model in prob_cols:
         table.loc[event, model] = results[event][model]['prob']
 
-# Sort by median total mass
-table = table.sort_values('Mtot (med)')
+# Sort by event name, i.e. chronologically
+table = table.sort_index()
 
 # Figures made by `plot_reweighted_posteriors.py`. Link every one that exists on disk
 outdir = 'reweighted-posteriors/'
@@ -114,7 +104,7 @@ for event in events:
 cmap_table = plt.get_cmap('Blues')
 
 # Header row
-header = '<tr><th>event</th><th>Mtot (med)</th><th>q (med)</th>'
+header = '<tr><th>event</th>'
 for model in prob_cols:
     header += f'<th>{model}</th>'
 header += '</tr>'
@@ -123,11 +113,9 @@ header += '</tr>'
 rows = []
 for event in table.index:
 
-    # Event name (linked to its full-population figure) and posterior medians
+    # Event name, linked to its full-population figure
     cells = []
     cells.append(f'<td class="ev" data-img="{figure_files[(event, "full")]}">{event}</td>')
-    cells.append(f'<td>{table.loc[event, "Mtot (med)"]:.1f}</td>')
-    cells.append(f'<td>{table.loc[event, "q (med)"]:.2f}</td>')
 
     # Shaded probability cells, linked to a figure if one exists
     for model in prob_cols:

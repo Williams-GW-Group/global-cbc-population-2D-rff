@@ -1,59 +1,31 @@
 import os
-import sys
 import argparse
 import numpy as np
-import arviz as az
 import h5py
-import tqdm
 
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pylab as plt
 import matplotlib as mpl
 mpl.style.use('./../figures/plotting.mplstyle')
-from matplotlib.patches import Rectangle
-
-import jax.numpy as jnp
-sys.path.append("./../code/")
-from utils import rff_sum
 
 # Plot reweighted Mtot/q posteriors for every event, under the full population and under each model
-# with membership probability > min_prob, using the hdf5 output of cluster_membership_2D.ipynb.
+# with membership probability > min_prob, using the hdf5 output of compute_cluster_membership_probs.ipynb.
+# The background is the median rate map from the gridded RFF results.
 # Run from the figures/ directory, e.g.
-#   python plot_reweighted_posteriors.py ../output/cluster_membership_2D_<run_name>.h5 --events GW150914_095045
+#   python plot_reweighted_posteriors.py ../output/cluster_membership.h5 --events GW150914
 parser = argparse.ArgumentParser()
 parser.add_argument("results_file", type=str)
+parser.add_argument("--grid_file", type=str,
+                    default="../output/rff_grid_results_allTypes_261202_PsiMax_1e+05_PsiEvent_1.3_M_400_var_None.h5")
 parser.add_argument("--events", type=str, nargs='+', default=None)
 args = parser.parse_args()
 
 outdir = 'reweighted-posteriors/'
 min_prob = 0.2
 
-# Recover the run name from the results filename, and load the corresponding hyperposterior
-results_prefix = 'cluster_membership_2D_'
-results_basename = os.path.basename(args.results_file)
-if not results_basename.startswith(results_prefix) or not results_basename.endswith('.h5'):
-    raise ValueError("Results filename must have the form cluster_membership_2D_<run_name>.h5")
-run_name = results_basename[len(results_prefix):-len('.h5')]
-data = az.from_netcdf(f"../output/{run_name}.cdf")
-samps = data.posterior.stack(draws=("chain", "draw"))
-
-# Number of RFFs, read from the run name
-M = int(run_name.split('_M_')[1].split('_')[0])
-
-# Downsample
-n_draws = 200
-draw_inds = np.linspace(0, samps.rate_gp_mu.size-1, n_draws)
-
-# Cluster ellipses in the logMtot-q plane. These must match the definitions in cluster_membership_2D.ipynb
-clusters = {
-    "T1": {'Mtot_center': 2.8, 'q_center': 0.9, 'width_logMtot': 0.25, 'width_q': 0.25, 'rho': 0.0},
-    "T2": {'Mtot_center': 17., 'q_center': 0.85, 'width_logMtot': 0.23, 'width_q': 0.20, 'rho': 0.0},
-    "T3": {'Mtot_center': 60., 'q_center': 0.95, 'width_logMtot': 0.21, 'width_q': 0.15, 'rho': 0.0},
-    "M1": {'Mtot_center': 7.5, 'q_center': 0.2, 'width_logMtot': 0.31, 'width_q': 0.25, 'rho': -0.5},
-    "M2": {'Mtot_center': 32., 'q_center': 0.4, 'width_logMtot': 0.15, 'width_q': 0.2, 'rho': 0.0},
-    "M3": {'Mtot_center': 95., 'q_center': 0.60, 'width_logMtot': 0.15, 'width_q': 0.15, 'rho': 0.0},
-}
+# Cluster ellipses in the log10(Mtot)-q plane. If this file does not exist, run `make_Fig_12_13.ipynb`
+clusters = np.load('cluster_definitions.npy', allow_pickle=True)[()]
 cluster_names = list(clusters.keys())
 
 # Names of all population models
@@ -149,11 +121,6 @@ def plot_reweighted(event, model, reweighted_Mtot, reweighted_q, filename):
         else:
             ax.plot(Mtot_outline, q_outline, color='black', lw=0.6, alpha=0.6)
 
-    rect = Rectangle((20, 0.05), width=10, height=0.1, edgecolor='black', facecolor='none', linewidth=1, ls=':')
-    ax.add_patch(rect)
-    rect = Rectangle((140, 0.5), width=150, height=0.5, edgecolor='black', facecolor='none', linewidth=1, ls=':')
-    ax.add_patch(rect)
-
     # Reweighted samples
     ax.scatter(reweighted_Mtot, reweighted_q, s=3, color='white', edgecolor='black', lw=0.2, zorder=3)
 
@@ -170,35 +137,19 @@ def plot_reweighted(event, model, reweighted_Mtot, reweighted_q, filename):
     plt.close(fig)
 
 
-# Set up grid over (ln Mtot, q)
-lnMtot_grid = np.linspace(np.log(1), np.log(1000), 200)
-Mtot_grid = np.exp(lnMtot_grid)
-q_grid = np.linspace(0.05, 1, 199)
-LNMTOT, Q = np.meshgrid(lnMtot_grid, q_grid)
-x_grid = jnp.array([LNMTOT.reshape(-1), Q.reshape(-1)])
+# Load grids over (ln Mtot, q) and the median of dR/dlnMtot dq, computed in chunks of q rows
+# to limit memory. The median commutes with log10, so take the log afterward
+with h5py.File(args.grid_file, 'r') as f:
 
-# Initialize array to hold log rate maps
-logR_grid = np.zeros((n_draws, LNMTOT.size))
+    Mtot_grid = np.exp(f['mass_grids/ln_total_mass'][0, :])
+    q_grid = f['mass_grids/mass_ratio'][:, 0]
 
-# Loop across thinned draws
-for j, draw_index in tqdm.tqdm((enumerate(draw_inds))):
+    R_median = np.zeros((q_grid.size, Mtot_grid.size))
+    n_rows = 20
+    for start in range(0, q_grid.size, n_rows):
+        R_median[start:start+n_rows] = np.median(f['posterior/rate'][:, start:start+n_rows, :], axis=0)
 
-    # Extract population  samples
-    omegas = samps.RFF_omegas.values[:, :, int(draw_index)]
-    rate_a_coeffs = samps.rate_RFF_a.values[:, int(draw_index)]
-    rate_b_coeffs = samps.rate_RFF_b.values[:, int(draw_index)]
-    rate_gp_sigma = samps.rate_gp_sigma.values[int(draw_index)]
-    rate_gp_mu = samps.rate_gp_mu.values[int(draw_index)]
-
-    # Evaluate ln(dR/dlnMtot dq)
-    f_rate = rff_sum(x_grid, omegas, rate_a_coeffs, rate_b_coeffs)
-    lnR = rate_gp_sigma/np.sqrt(M)*f_rate + rate_gp_mu
-
-    # Convert to log10
-    logR_grid[j] = lnR/np.log(10)
-
-# Median map, reshaped onto the grid
-logR_median = np.median(logR_grid, axis=0).reshape(LNMTOT.shape)
+logR_median = np.log10(R_median)
 logR_vmin = np.quantile(logR_median, 0.01)
 logR_vmax = np.quantile(logR_median, 0.99)
 logR_contour_levels = np.arange(-3, 4, 0.5)
