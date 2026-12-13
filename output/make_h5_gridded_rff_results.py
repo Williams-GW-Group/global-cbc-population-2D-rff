@@ -155,7 +155,6 @@ def generate_results_over_grid(LNMTOT, Q, samps_file, M=400):
     return R_lnM_qs, mu_chi_lnM_qs, logsig_chi_lnM_qs, kappa_lnM_qs
 
 
-"""
 ############
 # All CBCs
 ############
@@ -201,9 +200,8 @@ with h5py.File("rff_grid_results_allTypes_261202_PsiMax_1e+05_PsiEvent_1.3_M_400
 
     grids['ln_total_mass'].attrs['units'] = "ln_Msun"
     grids['mass_ratio'].attrs['units'] = "None"
-"""
 
-"""
+
 ############
 # BBHs
 ############
@@ -249,9 +247,8 @@ with h5py.File("rff_grid_results_BBH_261202_PsiMax_1e+05_PsiEvent_1.3_M_400_var_
 
     grids['ln_total_mass'].attrs['units'] = "ln_Msun"
     grids['mass_ratio'].attrs['units'] = "None"
-"""
 
-"""
+
 #######################
 # BBH, mass ratio bins
 #######################
@@ -313,9 +310,8 @@ with h5py.File("rff_grid_results_BBH_by_massratio_261202_PsiMax_1e+05_PsiEvent_1
 
         grids['ln_total_mass'].attrs['units'] = "ln_Msun"
         grids['mass_ratio_bounds'].attrs['units'] = "None"
-"""
 
-"""
+
 ##########################
 # All CBCs, lnm1 vs. lnm2
 ##########################
@@ -371,7 +367,6 @@ with h5py.File("rff_grid_results_allTypes_m1m2_261202_PsiMax_1e+05_PsiEvent_1.3_
 
     grids['ln_m1'].attrs['units'] = "ln_Msun"
     grids['ln_m2'].attrs['units'] = "ln_Msun"
-"""
 
 
 ##########################
