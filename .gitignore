@@ -223,3 +223,6 @@ figures/*pdf
 
 # Output datafiles
 output/*
+
+# Input files
+input/*
