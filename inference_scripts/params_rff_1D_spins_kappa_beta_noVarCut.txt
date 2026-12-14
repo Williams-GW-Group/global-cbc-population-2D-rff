@@ -1,2 +1,0 @@
---Psi_max 1e5 --Psi_event 1.5 --M 100
---Psi_max 1e5 --Psi_event 1.5 --M 300
