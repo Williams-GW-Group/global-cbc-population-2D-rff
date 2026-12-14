@@ -1,11 +1,10 @@
 import numpy as np
-from astropy.cosmology import Planck15
-import astropy.units as u
 import os,sys
-dirname = os.path.dirname(__file__)
+dirname = os.path.dirname(os.path.abspath(__file__))
 
 
-def getInjections(sample_limit=False, min_mass=3, max_mass=None):
+def getInjections(sample_limit=False, min_mass=3, max_mass=None,
+                    data_dir=os.path.join(dirname, '../input/')):
 
     """
     Function to load and preprocess found injections for use in numpyro likelihood functions.
@@ -19,8 +18,10 @@ def getInjections(sample_limit=False, min_mass=3, max_mass=None):
         Minimum mass below which to discard injections.
         Default `3.0`
     max_mass : float
-        If provided, maximum mass about which to discard injections.
+        If provided, maximum mass above which to discard injections.
         Default `None`
+    data_dir : str
+        Directory containing preprocessed injections
 
     Returns
     ------- 
@@ -29,7 +30,7 @@ def getInjections(sample_limit=False, min_mass=3, max_mass=None):
     """
 
     # Load injections
-    injectionFile = "/shared/tac7/lvk-data-releases/get-lvk-data/injections_GWTC-5.0/injectionDict_O1O2O3O4aO4b_FAR_1_in_1_semianalytic_SNR_10.pickle"
+    injectionFile = os.path.join(data_dir, "injectionDict_O1O2O3O4aO4b_FAR_1_in_1_semianalytic_SNR_10.pickle")
     injectionDict = np.load(injectionFile,allow_pickle=True)
 
     # Convert all lists to numpy arrays
@@ -58,7 +59,7 @@ def getInjections(sample_limit=False, min_mass=3, max_mass=None):
 
 
 def getSamples(sample_limit=2000, bbh_only=True, min_mass=3, max_mass=None,
-               data_dir='/shared/tac7/lvk-data-releases/scratch/'):
+               data_dir=os.path.join(dirname, '../input/')):
 
     """
     Function to load and preprocess BBH posterior samples for use in numpyro likelihood functions.
